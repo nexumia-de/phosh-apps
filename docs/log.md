@@ -1,6 +1,9 @@
 # Directory Update Log
 
 ## 2026-12-04
+* **Update**: `apps.txt` lists `nexumia-de/taberna nightly`: Good Places (Nightly) (`de.nexumia.Taberna.Devel`) is published from its pre-release `nightly`. Taberna has no stable tag release yet, and a line without a tag would fail the run; the tag goes away once Taberna releases `v<version>`.
+
+## 2026-12-04
 * **Update**: `apps.txt` lists `nexumia-de/mirage nightly`: Location Simulator (Nightly) (`de.nexumia.Mirage.Devel`) is published from its pre-release `nightly`. Mirage has no stable tag release yet, and a line without a tag would fail the run; like Nuntius' `rolling` before its first tag, the tag goes away once Mirage releases `v<version>`.
 
 ## 2026-11-28
