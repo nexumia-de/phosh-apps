@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-12-04
+* **Update**: `apps.txt` lists `nexumia-de/mirage nightly`: Location Simulator (Nightly) (`de.nexumia.Mirage.Devel`) is published from its pre-release `nightly`. Mirage has no stable tag release yet, and a line without a tag would fail the run; like Nuntius' `rolling` before its first tag, the tag goes away once Mirage releases `v<version>`.
+
 ## 2026-11-28
 * **Update**: `apps.txt` reads Emptio, Mixtura and Culina from `nexumia-de/domus`, where the domus repository moved (domus `docs/move-to-nexumia-de.md`). Its five releases (`emptio-v0.1.0`, `emptio-v0.2.0`, `emptio-v0.2.1`, `mixtura-v0.1.0`, `culina-v0.1.0`) were copied there with their files in the original order, so the newest matching release is the same as before until the next release of each app.
 
