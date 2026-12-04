@@ -16,6 +16,7 @@ nexumia-de/nuntius
 nexumia-de/pulsus
 nexumia-de/pensum
 nexumia-de/vestigia
+nexumia-de/mirage nightly
 nexumia-de/domus emptio-v*
 nexumia-de/domus mixtura-v*
 nexumia-de/domus culina-v*
