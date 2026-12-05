@@ -17,7 +17,7 @@ nexumia-de/pulsus
 nexumia-de/pensum
 nexumia-de/vestigia
 nexumia-de/taberna nightly
-nexumia-de/mirage nightly
+nexumia-de/mirage
 nexumia-de/domus emptio-v*
 nexumia-de/domus mixtura-v*
 nexumia-de/domus culina-v*
