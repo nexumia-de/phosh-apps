@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-12-05
+* **Update**: `apps.txt` lists `nexumia-de/mirage` without a tag: its first stable release `v0.1.0` brings the stable app for x86_64 and aarch64, so Location Simulator (`de.nexumia.Mirage`) is published from the newest tag release, and the nightly app from the pre-release `nightly` as before.
+
 ## 2026-12-04
 * **Update**: `apps.txt` lists `nexumia-de/taberna nightly`: Good Places (Nightly) (`de.nexumia.Taberna.Devel`) is published from its pre-release `nightly`. Taberna has no stable tag release yet, and a line without a tag would fail the run; the tag goes away once Taberna releases `v<version>`.
 
