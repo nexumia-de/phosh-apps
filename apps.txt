@@ -21,3 +21,4 @@ nexumia-de/mirage
 nexumia-de/domus emptio-v*
 nexumia-de/domus mixtura-v*
 nexumia-de/domus culina-v*
+suitably/LocalGameGalaxy ludus-v*
