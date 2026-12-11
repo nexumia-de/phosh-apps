@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-12-11
+* **Update**: `apps.txt` lists `suitably/LocalGameGalaxy ludus-v*`: Party Games (`de.nexumia.Ludus`, the Nexumia host app in that repository's `linux/` folder) from its releases `ludus-v<version>`, Party Games (Nightly) from the pre-release `ludus-nightly`. The repository's own `v*` releases are the Nexumia web app and are not read.
+
 ## 2026-12-07
 * **Update**: `apps.txt` lists `nexumia-de/mirage` and `nexumia-de/taberna` without a tag: their stable releases (Mirage `v1.1.0`, Taberna `v0.1.0`) bring the stable app for x86_64 and aarch64, so Location Simulator (`de.nexumia.Mirage`) and Good Places (`de.nexumia.Taberna`) are published from the newest tag release, and the nightly apps from the pre-release `nightly` as before.
 
