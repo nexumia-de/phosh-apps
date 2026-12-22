@@ -74,8 +74,8 @@ Details: [phosh-toolkit/docs/app-repository.md](https://github.com/nexumia-de/ph
    appear after the daily run (or start *Publish* by hand).
 4. **Branch protection**: Settings → Rules → Rulesets → *Import a
    ruleset* with [.github/rulesets/main.json](.github/rulesets/main.json)
-   (requires the `build` job of *Publish*, which checks pull requests
-   signed with a throwaway key and never deploys them). See the
+   (requires the `build` job of *Publish*; on pull requests it signs the
+   site with a throwaway key and never deploys it). See the
    toolkit's [branch protection](https://github.com/nexumia-de/phosh-toolkit/blob/main/docs/branch-protection.md).
 
 ## Add an app
