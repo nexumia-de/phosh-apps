@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-12-22
+* **Update**: `publish.yml` also runs on pull requests, so a change (such as a Dependabot bump of an action) gets a check before it is merged. Such a run only builds the site and uploads the Pages artifact: it signs with a throwaway GPG key, never receives the secret `FLATPAK_GPG_KEY`, skips `deploy` and has its own concurrency group, so it never queues behind or cancels a deployment. Tested locally: the pull-request key path, the missing-secret error, a full `build-site.sh` run with the throwaway key, the archive step of `actions/upload-pages-artifact` v5.0.1 and `flatpak remote-ls`/`remote-info` on the result and on the live repository.
+
 ## 2026-12-11
 * **Update**: `apps.txt` lists `suitably/LocalGameGalaxy ludus-v*`: Party Games (`de.nexumia.Ludus`, the Nexumia host app in that repository's `linux/` folder) from its releases `ludus-v<version>`, Party Games (Nightly) from the pre-release `ludus-nightly`. The repository's own `v*` releases are the Nexumia web app and are not read.
 
