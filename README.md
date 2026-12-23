@@ -78,6 +78,17 @@ Details: [phosh-toolkit/docs/app-repository.md](https://github.com/nexumia-de/ph
    site with a throwaway key and never deploys it). See the
    toolkit's [branch protection](https://github.com/nexumia-de/phosh-toolkit/blob/main/docs/branch-protection.md).
 
+## Check a change
+
+```sh
+scripts/check.sh
+```
+
+Builds the whole site into `_site/` from the published bundles, signed
+with a throwaway key; the `build` job runs the same command on a pull
+request. It needs `gh` signed in and a Debian or Ubuntu host, and
+installs missing packages.
+
 ## Add an app
 
 1. In the app repository's Flatpak workflow, pass `release: true` and

@@ -33,6 +33,45 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 bundles=${1:-}
 out=${2:-$root/_site}
 
+# Everything from GitHub comes through its REST API: `gh release` also asks
+# GraphQL, which Claude Code's cloud sessions refuse.
+
+# newest_release <owner/repo> <tag pattern>: the tag of the newest stable
+# release that matches; nothing without one.
+newest_release() {
+  local app=$1 pattern=$2 page=1 count lines releases="" tag
+  while :; do
+    # First line: how many releases the page has, drafts included.
+    lines=$(gh api "repos/$app/releases?per_page=100&page=$page" --jq \
+      'length, (.[] | select((.draft or .prerelease) | not) | "\(.published_at) \(.tag_name)")') || return 1
+    count=${lines%%$'\n'*}
+    releases+=$(tail -n +2 <<<"$lines")$'\n'
+    (( count == 100 )) || break
+    page=$((page + 1))
+  done
+  while read -r _ tag; do
+    # shellcheck disable=SC2053  # the right side is a pattern
+    if [[ $tag == $pattern ]]; then echo "$tag"; break; fi
+  done < <(sort -r <<<"$releases")
+}
+
+# download <owner/repo> <latest | tags/<tag>> <dir>: the bundles of a release.
+download() {
+  local app=$1 release=$2 dir=$3 assets id name
+  assets=$(gh api "repos/$app/releases/$release" --jq \
+    '.assets[] | select(.name | endswith(".flatpak")) | "\(.id) \(.name)"') || return 1
+  [[ -n $assets ]] || { echo "$app: no *.flatpak in release $release" >&2; return 1; }
+  mkdir -p "$dir"
+  while read -r id name; do
+    gh api -H 'Accept: application/octet-stream' \
+      "repos/$app/releases/assets/$id" > "$dir/$name" || return 1
+  done <<<"$assets"
+}
+
+has_release() {
+  gh api "repos/$1/releases/tags/$2" >/dev/null 2>&1
+}
+
 if [[ -z $bundles ]]; then
   bundles=$(mktemp -d)
   grep -Ev '^\s*(#|$)' "$root/apps.txt" | while read -r app tag; do
@@ -42,28 +81,25 @@ if [[ -z $bundles ]]; then
       [[ $tag == "${prefix}v*" && -n $prefix ]] ||
         { echo "$app: a tag pattern must be <prefix>v*, got $tag" >&2; exit 1; }
       dir+=_${prefix%-}
-      stable=$(gh release list --repo "$app" --exclude-drafts --exclude-pre-releases \
-        --limit 100 --json tagName,publishedAt \
-        --jq 'sort_by(.publishedAt) | reverse | .[].tagName' |
-        while read -r t; do [[ $t == $tag ]] && { echo "$t"; break; }; done || true)
+      stable=$(newest_release "$app" "$tag")
       [[ -n $stable ]] || { echo "$app has no stable release $tag" >&2; exit 1; }
-      gh release download "$stable" --repo "$app" --pattern '*.flatpak' --dir "$dir/stable"
-      if gh release view "${prefix}nightly" --repo "$app" >/dev/null 2>&1; then
-        gh release download "${prefix}nightly" --repo "$app" --pattern '*.flatpak' --dir "$dir/nightly"
+      download "$app" "tags/$stable" "$dir/stable"
+      if has_release "$app" "${prefix}nightly"; then
+        download "$app" "tags/${prefix}nightly" "$dir/nightly"
       fi
       continue
     fi
     if [[ -n $tag ]]; then
-      gh release download "$tag" --repo "$app" --pattern '*.flatpak' --dir "$dir/$tag" ||
+      download "$app" "tags/$tag" "$dir/$tag" ||
         { echo "$app has no release $tag" >&2; exit 1; }
       continue
     fi
     # A listed app without a stable release fails the run instead of
     # silently disappearing from the repository.
-    gh release download --repo "$app" --pattern '*.flatpak' --dir "$dir/stable" ||
+    download "$app" latest "$dir/stable" ||
       { echo "$app has no stable release (a tag v<version>)" >&2; exit 1; }
-    if gh release view nightly --repo "$app" >/dev/null 2>&1; then
-      gh release download nightly --repo "$app" --pattern '*.flatpak' --dir "$dir/nightly"
+    if has_release "$app" nightly; then
+      download "$app" tags/nightly "$dir/nightly"
     fi
   done
 fi

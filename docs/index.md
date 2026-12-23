@@ -8,7 +8,8 @@ okf_version: "0.2"
 (OKF v0.2) bundle of this repository. The design of the shared app
 repository is toolkit-wide knowledge and lives in
 [../../phosh-toolkit/docs/app-repository.md](../../phosh-toolkit/docs/app-repository.md).
-Change history is in [log.md](log.md).
+Change history: one file per entry in [log.d/](log.d/), entries until
+2026-12-22 in [log.md](log.md).
 
 # Concepts
 
