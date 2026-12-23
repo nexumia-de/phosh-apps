@@ -28,5 +28,10 @@ Infomaniak's zone editor had no effect), `flatpak.nexumia.de` reached
 GitHub Pages but still presented the `*.github.io` certificate until
 GitHub issued the custom-domain certificate.
 
-Building the site (`scripts/build-site.sh`) only needs GitHub release
-downloads, which work through `gh`.
+Checking a change (`scripts/check.sh`, the site build with a throwaway
+key) needs no host of its own: apt packages and GitHub release downloads
+through `gh api`. The full run takes about four minutes and leaves about
+900 MB in `_site/` (ignored by Git); `scripts/check.sh <bundle-dir>`
+builds from local bundles only. `gh release` does not work in a Claude
+Code cloud session (GraphQL is refused, 2026-12-23), so the scripts use
+the REST API.

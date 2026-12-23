@@ -1,7 +1,8 @@
 # Imports the latest bundles of every app in apps.txt into one signed
 # Flatpak repository and deploys it to GitHub Pages. On a pull request
-# only the build job runs, signed with a throwaway key: it checks the
-# change without the signing key and without deploying.
+# only the build job runs, and it calls scripts/check.sh: the same build
+# signed with a throwaway key, without the signing key and without
+# deploying.
 name: Publish
 
 on:
@@ -28,40 +29,41 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      # The same command as before a push; it makes its own throwaway key.
+      - name: Check
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+        run: scripts/check.sh
+
       - name: Install Flatpak tooling
-        run: |
-          apt=(sudo env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120)
-          "${apt[@]}" update -q
-          # build-update-repo renders the AppStream icons with gdk-pixbuf.
-          "${apt[@]}" install -y -q --no-install-recommends \
-            flatpak ostree librsvg2-common
+        if: github.event_name != 'pull_request'
+        run: scripts/install-tools.sh
 
       - name: Import signing key
         id: key
+        # Pull request runs never get the signing key.
+        if: github.event_name != 'pull_request'
         env:
-          # Pull request runs never get the signing key.
-          FLATPAK_GPG_KEY: ${{ github.event_name != 'pull_request' && secrets.FLATPAK_GPG_KEY || '' }}
-          THROWAWAY_KEY: ${{ github.event_name == 'pull_request' }}
+          FLATPAK_GPG_KEY: ${{ secrets.FLATPAK_GPG_KEY }}
         run: |
-          export GNUPGHOME="$RUNNER_TEMP/gnupg"
-          install -d -m 700 "$GNUPGHOME"
-          if [ "$THROWAWAY_KEY" = true ]; then
-            gpg --batch --passphrase '' --quick-gen-key \
-              'phosh-apps pull request check <check@invalid>' ed25519 sign 1d
-          elif [ -z "$FLATPAK_GPG_KEY" ]; then
+          if [ -z "$FLATPAK_GPG_KEY" ]; then
             echo "::error::Secret FLATPAK_GPG_KEY is missing (see README.md)."
             exit 1
-          else
-            printf '%s\n' "$FLATPAK_GPG_KEY" | gpg --batch --import
           fi
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          install -d -m 700 "$GNUPGHOME"
+          printf '%s\n' "$FLATPAK_GPG_KEY" | gpg --batch --import
           echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
           fpr=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/ {print $10; exit}')
           echo "id=$fpr" >> "$GITHUB_OUTPUT"
 
-      - id: pages
-        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-
       - name: Build site
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           GPG_KEY_ID: ${{ steps.key.outputs.id }}
