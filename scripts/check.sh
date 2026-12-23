@@ -13,20 +13,27 @@
 # Installs missing apt packages. SITE_URL overrides the address written
 # into the site.
 set -euo pipefail
+# A relative BUNDLE-DIR is meant from where the caller stands.
+if (( $# )); then
+  [[ -d $1 ]] || { echo "check.sh: no directory $1" >&2; exit 1; }
+  bundles=$(realpath -- "$1")
+  set -- "$bundles" "${@:2}"
+fi
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 scripts/install-tools.sh
 
-# The key and the downloaded bundles (build-site.sh uses mktemp) go away
-# with this directory.
+# The key and the downloaded bundles (build-site.sh uses mktemp) go away at
+# the end. The key's directory ignores TMPDIR: gpg-agent's socket is in it,
+# and a socket path must stay below 108 characters.
 tmp=$(mktemp -d)
+gnupg=$(mktemp -d /tmp/gnupg.XXXXXX)
 cleanup() {
-  gpgconf --homedir "$tmp/gnupg" --kill all || true
-  rm -rf "$tmp"
+  gpgconf --homedir "$gnupg" --kill all || true
+  rm -rf "$tmp" "$gnupg"
 }
 trap cleanup EXIT
-export TMPDIR=$tmp GNUPGHOME=$tmp/gnupg
-install -d -m 700 "$GNUPGHOME"
+export TMPDIR=$tmp GNUPGHOME=$gnupg
 gpg --batch --passphrase '' --quick-gen-key \
   'phosh-apps check <check@invalid>' ed25519 sign 1d
 GPG_KEY_ID=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/ {print $10; exit}')
