@@ -25,28 +25,59 @@ has() { grep -qF -- "$2" "$1" || fail "$1 lacks: $2"; }
 "$here/make-bundles.sh" "$tmp/made"
 export PATH=$here:$PATH GH_ASSETS=$tmp/made/assets APPS_FILE=$tmp/apps.txt
 
-# refuses <name> <text> <line of apps.txt>: the whole build fails.
+# refuses <name> <text> <line of apps.txt>...: the whole build fails.
 refuses() {
-  local output
-  printf 'example/fixture\n%s\n' "$3" > "$APPS_FILE"
+  local name=$1 text=$2 output
+  shift 2
+  printf '%s\n' "$@" > "$APPS_FILE"
   if output=$("$build" "" "$tmp/refused" 2>&1); then
-    fail "$1: the site was built"
-  elif [[ $output != *"$2"* ]]; then
-    fail "$1: $(tail -n 5 <<<"$output")"
+    fail "$name: the site was built"
+  elif [[ $output != *"$text"* ]]; then
+    fail "$name: $(tail -n 5 <<<"$output")"
   fi
 }
+fixture="example/fixture org.example.Fixture"
 refuses "a stable release without aarch64" \
-  "example/partial: no stable app for aarch64" "example/partial"
-refuses "a stable release with only the nightly app" \
-  "example/develonly: no stable app for x86_64" "example/develonly"
-refuses "a release <tag> without an app" \
-  "example/develonly: no app in release engine" "example/develonly engine"
+  "org.example.Own: no stable app for aarch64" "$fixture" "example/partial org.example.Own"
+refuses "a release <tag> with only the sources" \
+  "org.example.Base: no app in release engine" "$fixture" "example/sourcesonly org.example.Base engine"
 refuses "an app without a release" \
-  "example/unreleased has no stable release" "example/unreleased"
+  "example/unreleased has no stable release" "$fixture" "example/unreleased org.example.Unreleased"
+
+# A line publishes its own app and nothing else: a bundle with the id of
+# another line's app would be signed and delivered as its update.
+refuses "another line's app in a stable release" \
+  "org.example.Own/stable/org.example.Own-extra.flatpak: carries app/org.example.Fixture/x86_64/master, which the line of org.example.Own in apps.txt may not publish from stable" \
+  "$fixture" "example/foreign org.example.Own"
+refuses "another line's app in a nightly release" \
+  "org.example.Own/nightly/org.example.Own-extra.flatpak: carries app/org.example.Fixture/x86_64/master" \
+  "$fixture" "example/foreignnightly org.example.Own"
+refuses "an app no line has" \
+  "carries app/org.example.Fixture/x86_64/master" "example/foreign org.example.Own"
+refuses "the stable app in the nightly release" \
+  "carries app/org.example.Fixture/x86_64/master, which the line of org.example.Fixture in apps.txt may not publish from nightly" \
+  "example/stablenightly org.example.Fixture"
+refuses "the nightly app in the stable release" \
+  "carries app/org.example.Fixture.Devel/x86_64/master, which the line of org.example.Fixture in apps.txt may not publish from stable" \
+  "example/develonly org.example.Fixture"
+refuses "foreign sources" \
+  "carries runtime/org.example.Base.Sources/aarch64/master" \
+  "example/sourcesonly org.example.Own engine"
+refuses "two builds of one app in a release" \
+  "another bundle has a different app/org.example.Fixture/x86_64/master" \
+  "example/twobuilds org.example.Fixture"
+
+# A nightly app without an architecture is published, with a warning.
+echo "example/halfnightly org.example.Fixture" > "$APPS_FILE"
+if "$build" "" "$tmp/half" > "$tmp/half.log" 2>&1; then
+  has "$tmp/half.log" "::warning::org.example.Fixture: no nightly app for aarch64"
+else
+  fail "a nightly release without aarch64: $(tail -n 5 "$tmp/half.log")"
+fi
 
 # An app with its nightly app, and a base app without metainfo from a
 # release <tag>.
-printf 'example/fixture\nexample/base engine\n' > "$APPS_FILE"
+printf '%s\n' "$fixture" "example/base org.example.Base engine" > "$APPS_FILE"
 "$build" "" "$out" > "$tmp/build.log" 2>&1 || { tail -n 30 "$tmp/build.log" >&2; exit 1; }
 tail -n 1 "$tmp/build.log"
 
@@ -57,6 +88,15 @@ app/org.example.Fixture.Devel/x86_64/master
 app/org.example.Fixture/aarch64/master
 app/org.example.Fixture/x86_64/master"
 [[ $refs == "$want" ]] || fail "refs: $refs"
+# The sources are published too, the nightly app's under its own id.
+sources=$(ostree refs --repo="$out/repo" | grep '^runtime/' | sort)
+want="runtime/org.example.Base.Sources/aarch64/master
+runtime/org.example.Fixture.Devel.Sources/aarch64/master
+runtime/org.example.Fixture.Devel.Sources/x86_64/master
+runtime/org.example.Fixture.Sources/aarch64/master
+runtime/org.example.Fixture.Sources/x86_64/master"
+[[ $sources == "$want" ]] || fail "sources: $sources"
+if grep -q '^::warning::' "$tmp/build.log"; then fail "a warning for a complete site"; fi
 # One file per ref: what scripts/check-new-apps.sh asks the published
 # site for.
 for ref in $refs appstream2/x86_64; do
@@ -103,7 +143,9 @@ has "$out/org.example.Fixture.flatpakref" "Branch=master"
 has "$out/org.example.Fixture.flatpakref" "Url=$url/repo/"
 has "$out/org.example.Fixture.flatpakref" "RuntimeRepo=https://dl.flathub.org/repo/flathub.flatpakrepo"
 has "$out/org.example.Fixture.flatpakref" "GPGKey=$key"
-has "$out/org.example.Fixture.Devel.flatpakref" "Title=Fixture (Nightly)"
+# A key file, not HTML; the backslash is its escape character.
+has "$out/org.example.Fixture.Devel.flatpakref" 'Title=Fixture & C\\D (Nightly)'
+has "$out/index.html" '<b>Fixture &amp; C\D (Nightly)</b>'
 has "$out/index.html" '<a href="org.example.Fixture.flatpakref"><b>Fixture</b></a> – Made for the tests &amp; nothing else <small>(org.example.Fixture, aarch64 x86_64)</small>'
 has "$out/index.html" "$url/nexumia.flatpakrepo"
 # The base app is in the repository, not on the page.

@@ -3,9 +3,10 @@
 # against the apps' real releases: downloads their bundles with gh and
 # imports them, as the publishing run does. A new line that would stop
 # that run (a mistyped repository, an app without its first release, a
-# release without aarch64, a tag that is not there) is found before it is
-# merged; lines that were there before are not asked, so a broken release
-# of another app does not matter here.
+# release without aarch64, a tag that is not there, an app id the bundles
+# do not carry) is found before it is merged; lines that were there
+# before are not asked, so a broken release of another app does not
+# matter here.
 #
 # The new lines are imported on their own, so an app that a line from
 # before already brings would not be seen, and the publishing run, which
@@ -37,10 +38,10 @@ scripts=$(cd "$(dirname "$0")" && pwd)
 current=${APPS_FILE:-$scripts/../apps.txt}
 base=$1
 
-# Lines as fetch-bundles.sh reads them: "owner/repo [tag]".
+# Lines as fetch-bundles.sh reads them: "owner/repo <app id> [tag]".
 listed() {
   { grep -Ev '^\s*(#|$)' "$1" || true; } |
-    while read -r app tag; do echo "$app${tag:+ $tag}"; done | sort -u
+    while read -r app rest; do echo "$app${rest:+ $rest}"; done | sort -u
 }
 
 new=$(comm -23 <(listed "$current") <(listed "$base"))
@@ -59,6 +60,9 @@ APPS_FILE=$tmp/apps.txt "$scripts/fetch-bundles.sh" "$tmp/bundles"
   tail -n 20 "$tmp/import.log" >&2
   exit 1
 }
+# What the run passes with but should be seen (a nightly app without an
+# architecture).
+grep '^::warning::' "$tmp/import.log" || true
 
 # note <text>: something the reader of the run must see, though it passes.
 note() {

@@ -27,18 +27,24 @@ After that every app shows up in GNOME Software and updates arrive there.
    `nightly` (the app `<app id>.Devel`, e.g. "Cirro (Nightly)"). See
    [release channels](https://github.com/nexumia-de/phosh-toolkit/blob/main/docs/flatpak-workflow.md#release-channels).
 2. `.github/workflows/publish.yml` downloads, for every repository in
-   [apps.txt](apps.txt), the bundles of its newest non-pre-release
-   release and, if present, of `nightly` (or, for a line
-   `owner/repo <tag>`, of release `<tag>`: the ATL engine; for a line
-   `owner/repo <prefix>v*`, of the newest release whose tag matches and of
+   [apps.txt](apps.txt) (`owner/repo <app id>`), the bundles of its newest
+   non-pre-release release and, if present, of `nightly` (or, for a line
+   `owner/repo <app id> <tag>`, of release `<tag>`: the ATL engine; for a line
+   `owner/repo <app id> <prefix>v*`, of the newest release whose tag matches and of
    the pre-release `<prefix>nightly`: one app of a repository with several,
-   e.g. `nexumia-de/domus emptio-v*`), imports them into a signed
+   e.g. `nexumia-de/domus de.nexumia.Emptio emptio-v*`), compares each
+   with the digest GitHub has for it, imports them into a signed
    repository (`scripts/build-site.sh`, which calls
    `fetch-bundles.sh`, `build-repo.sh` and `write-site.sh`) and deploys
    it to Pages. The run
    fails, naming the app, if a stable release does not bring the stable
-   app (not only `.Devel` or the sources) for both x86_64 and aarch64,
-   or a release `<tag>` brings no app at all. It runs
+   app (not only the sources) for both x86_64 and aarch64,
+   or a release `<tag>` brings no app at all. A nightly release without
+   one of the two is published with a warning. The run also fails if a
+   bundle carries anything but the app of its line: `<app id>` and
+   `<app id>.Sources`, from a nightly release `<app id>.Devel` and
+   `<app id>.Devel.Sources`. So whoever can attach a file to a release of
+   one listed repository cannot ship an update of another one's app. It runs
    when an app notifies it, daily at 04:17 UTC, on pushes here and by
    hand.
 
@@ -99,12 +105,13 @@ installs missing packages:
   calls it, with `tests/gh` serving bundles of invented apps
   (`tests/make-bundles.sh`): a client that knows only the published key
   pulls every app, one with another key is refused, a stable release
-  without an architecture fails the build.
+  without an architecture or a bundle that carries another app than its
+  line says fails the build.
 - `tests/test-new-apps.sh` and then `scripts/check-new-apps.sh`: the
   lines of `apps.txt` that `main` on `origin` does not have are
   downloaded from the apps' real releases with `gh` and imported. A
-  mistyped repository, an app without its first release, a release
-  without aarch64 or a missing tag fails here, before the merge. So
+  mistyped repository or app id, an app without its first release, a
+  release without aarch64 or a missing tag fails here, before the merge. So
   does a new line whose app the published site (`SITE_URL`) has already
   while no line is removed or changed: the publishing run would import
   the app twice and fail. The site answers 200 for an app it has and
@@ -131,11 +138,12 @@ builds from local bundles.
 1. In the app repository's Flatpak workflow, pass `release: true` and
    `publish-repo: nexumia-de/phosh-apps` and give the job
    `permissions: { contents: write }` (see the toolkit docs).
-2. Push its first tag `v<version>`, then add `owner/repo` to
-   [apps.txt](apps.txt); a listed app without a stable release fails
-   the publish run. The pull request's check downloads the bundles of
-   the new line and fails if the stable app is missing for x86_64 or
-   aarch64, so the line can only be merged once the release is there.
+2. Push its first tag `v<version>`, then add `owner/repo <app id>` (the
+   stable app's id, without `.Devel`) to [apps.txt](apps.txt); a listed
+   app without a stable release fails the publish run. The pull request's
+   check downloads the bundles of the new line and fails if they carry
+   another app id or the stable app is missing for x86_64 or aarch64, so
+   the line can only be merged once the release is there.
    An app that moves to another repository or release: change or remove
    its old line in the same pull request; with the old line kept the
    check refuses the new one, because the site has the app already.

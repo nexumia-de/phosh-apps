@@ -1,3 +1,4 @@
 {"tag_name": "engine", "assets": [
   {"id": 201, "name": "org.example.Base-aarch64.flatpak"},
-  {"id": 202, "name": "notes.json"}]}
+  {"id": 202, "name": "notes.json"},
+  {"id": 203, "name": "org.example.Base-sources-aarch64.flatpak"}]}

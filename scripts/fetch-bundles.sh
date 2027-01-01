@@ -8,21 +8,23 @@
 # Which release of an app is taken is the contract with the apps' Flatpak
 # workflow (phosh-toolkit docs/app-repository.md, "Contract"):
 #
-#   owner/repo              the stable app from GitHub's "latest release"
+#   owner/repo <app id>     the stable app from GitHub's "latest release"
 #                           (never a pre-release) and, if present, the
 #                           nightly app <app id>.Devel from the
 #                           pre-release "nightly"
-#   owner/repo <tag>        the bundles of release <tag> instead (the ATL
+#   ... <app id> <tag>      the bundles of release <tag> instead (the ATL
 #                           engine, a base app for app Flatpaks generated
 #                           on the phone)
-#   owner/repo <prefix>v*   one app of a repository with several (domus):
+#   ... <app id> <prefix>v* one app of a repository with several (domus):
 #                           the stable app from the newest release whose
 #                           tag matches, the nightly app from the
 #                           pre-release "<prefix>nightly"
 #
-# The bundles of a line land in DIR/<owner>_<repo>[_<prefix>]/<channel>/,
-# with the channel "stable", "nightly" or the <tag>. A listed app without
-# its release fails the run instead of silently disappearing from the
+# The bundles of a line land in DIR/<app id>/<channel>/, with the channel
+# "stable", "nightly" or the <tag>; scripts/build-repo.sh takes from that
+# path which app they may carry. A download that is not what GitHub
+# recorded for the asset (its digest) fails the run. So does a listed app
+# without its release, instead of silently disappearing from the
 # repository. APPS_FILE names another list (tests).
 set -euo pipefail
 
@@ -36,20 +38,30 @@ lines() {
 }
 
 # check_lines: every line of apps.txt is one of the three forms above and
-# is there once.
+# is there once, and no two lines may publish the same app.
 check_lines() {
-  local app tag rest prefix bad=0 seen=$'\n' listed
+  local app id tag rest prefix bad=0 seen=$'\n' ids=$'\n' listed
   listed=$(lines) || {
     [[ ! -f $apps_file ]] || echo "apps.txt lists no app" >&2
     return 1
   }
-  while read -r app tag rest; do
+  while read -r app id tag rest; do
     if [[ ! $app =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]]; then
       echo "apps.txt: '$app' is not owner/repo" >&2; bad=1
     fi
     if [[ -n $rest ]]; then
-      echo "apps.txt: $app: more than a repository and a tag" >&2; bad=1
+      echo "apps.txt: $app: more than a repository, an app id and a tag" >&2; bad=1
     fi
+    # The id is a directory name later on, and <id>.Devel and
+    # <id>.Sources belong to the line of <id>.
+    if [[ ! $id =~ ^[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z_][A-Za-z0-9_-]*){2,}$ ]]; then
+      echo "apps.txt: $app: '$id' is not an app id (owner/repo <app id> [<tag>])" >&2; bad=1
+    elif [[ $id =~ \.(Devel|Sources)$ ]]; then
+      echo "apps.txt: $app: give the id of the stable app, not $id" >&2; bad=1
+    elif [[ $ids == *$'\n'"$id"$'\n'* ]]; then
+      echo "apps.txt: $id is listed twice" >&2; bad=1
+    fi
+    ids+="$id"$'\n'
     if [[ $tag == *'*'* ]]; then
       prefix=${tag%v\*}
       if [[ $tag != "${prefix}v*" || -z $prefix ]]; then
@@ -88,16 +100,27 @@ newest_release() {
   done < <(sort -r <<<"$releases")
 }
 
-# download <owner/repo> <latest | tags/<tag>> <dir>: the bundles of a release.
+# download <owner/repo> <latest | tags/<tag>> <dir>: the bundles of a
+# release, each compared with the digest GitHub computed at the upload
+# (assets from before mid-2025 have none).
 download() {
-  local app=$1 release=$2 dir=$3 assets id name
+  local app=$1 release=$2 dir=$3 assets id digest name got
   assets=$(gh api "repos/$app/releases/$release" --jq \
-    '.assets[] | select(.name | endswith(".flatpak")) | "\(.id) \(.name)"') || return 1
+    '.assets[] | select(.name | endswith(".flatpak")) | "\(.id) \(.digest // "-") \(.name)"') || return 1
   [[ -n $assets ]] || { echo "$app: no *.flatpak in release $release" >&2; return 1; }
   mkdir -p "$dir"
-  while read -r id name; do
+  while read -r id digest name; do
     gh api -H 'Accept: application/octet-stream' \
       "repos/$app/releases/assets/$id" > "$dir/$name" || return 1
+    if [[ $digest != sha256:* ]]; then
+      echo "$app: GitHub has no sha256 digest for $name; taken unchecked"
+      continue
+    fi
+    got=sha256:$(sha256sum < "$dir/$name" | cut -d ' ' -f 1)
+    if [[ $got != "$digest" ]]; then
+      echo "$app: $name is not the uploaded file: $got, GitHub has $digest" >&2
+      return 1
+    fi
   done <<<"$assets"
 }
 
@@ -106,14 +129,11 @@ has_release() {
 }
 
 fetch() {
-  local bundles=$1 app tag dir prefix stable
-  lines | while read -r app tag; do
-    dir=$bundles/${app//\//_}
+  local bundles=$1 app id tag dir prefix stable
+  lines | while read -r app id tag; do
+    dir=$bundles/$id
     if [[ $tag == *'*'* ]]; then
       prefix=${tag%v\*}
-      [[ $tag == "${prefix}v*" && -n $prefix ]] ||
-        { echo "$app: a tag pattern must be <prefix>v*, got $tag" >&2; exit 1; }
-      dir+=_${prefix%-}
       stable=$(newest_release "$app" "$tag")
       [[ -n $stable ]] || { echo "$app has no stable release $tag" >&2; exit 1; }
       download "$app" "tags/$stable" "$dir/stable"
@@ -147,6 +167,8 @@ case ${1:-} in
     exit 2
     ;;
   *)
+    # Also here: build-repo.sh relies on the ids.
+    check_lines
     fetch "$1"
     ;;
 esac

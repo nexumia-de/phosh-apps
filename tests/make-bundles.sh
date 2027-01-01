@@ -7,6 +7,9 @@
 #
 #   org.example.Fixture, .Devel   an app and its nightly app, x86_64 and aarch64
 #   org.example.Base              a base app without metainfo, aarch64
+#   <app id>.Sources              the sources of Fixture, its nightly app and Base
+#   org.example.Own               the app of a repository that also attaches
+#   org.example.Own-extra         a bundle that carries org.example.Fixture
 #
 # Usage: make-bundles.sh DIR
 set -euo pipefail
@@ -17,9 +20,10 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$out/assets"
 
-# bundle <app id> <name, empty for no metainfo> <arch>
+# bundle <app id> <name, empty for no metainfo> <arch> [<file name>]
 bundle() {
-  local id=$1 name=$2 arch=$3 app=$work/$1-$3
+  local id=$1 name=$2 arch=$3 file=${4:-$1-$3} app
+  app=$work/$file
   mkdir -p "$app/files/share/metainfo" "$app/export"
   cat > "$app/metadata" <<EOF
 [Application]
@@ -41,14 +45,30 @@ EOF
 EOF
   fi
   flatpak build-export --arch="$arch" "$work/repo" "$app" >/dev/null
-  flatpak build-bundle --arch="$arch" "$work/repo" "$out/$id-$arch.flatpak" "$id"
+  flatpak build-bundle --arch="$arch" "$work/repo" "$out/$file.flatpak" "$id"
+}
+
+# sources <app id> <arch>: runtime/<app id>.Sources, as flatpak-builder
+# --bundle-sources makes it, under the file name the workflow gives it.
+sources() {
+  local id=$1.Sources arch=$2 dir=$work/$1-sources-$2
+  mkdir -p "$dir/usr" "$dir/files"
+  printf '[Runtime]\nname=%s\n' "$id" > "$dir/metadata"
+  echo "the source of $1" > "$dir/usr/source"
+  flatpak build-export --runtime --arch="$arch" "$work/repo" "$dir" >/dev/null
+  flatpak build-bundle --runtime --arch="$arch" "$work/repo" "$out/$1-sources-$arch.flatpak" "$id"
 }
 
 for arch in x86_64 aarch64; do
   bundle org.example.Fixture "Fixture" "$arch"
-  bundle org.example.Fixture.Devel "Fixture (Nightly)" "$arch"
+  bundle org.example.Fixture.Devel "Fixture &amp; C\\D (Nightly)" "$arch"
+  bundle org.example.Own "Own" "$arch"
+  sources org.example.Fixture "$arch"
+  sources org.example.Fixture.Devel "$arch"
 done
 bundle org.example.Base "" aarch64
+sources org.example.Base aarch64
+bundle org.example.Fixture "Not the Fixture" x86_64 org.example.Own-extra
 
 # The asset ids of the recorded lists whose names are these bundles.
 jq -r 'objects | .assets[]? | "\(.id) \(.name)"' "$data"/*/*.json | sort -u |

@@ -1,0 +1,4 @@
+{"tag_name": "v1.0.0", "assets": [
+  {"id": 301, "name": "org.example.Fixture-x86_64.flatpak"},
+  {"id": 302, "name": "org.example.Fixture-aarch64.flatpak"},
+  {"id": 403, "name": "org.example.Own-extra.flatpak"}]}
