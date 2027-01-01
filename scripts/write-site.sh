@@ -29,10 +29,13 @@ Comment=Phosh apps from nexumia.de
 GPGKey=$gpgkey
 EOR
 
-apps=$(ostree refs --repo="$out/repo" | sed -n 's|^app/\([^/]*\)/.*|\1|p' | sort -u)
+all_refs=$(ostree refs --repo="$out/repo")
+apps=$(sed -n 's|^app/\([^/]*\)/.*|\1|p' <<<"$all_refs" | sort -u)
 rows=""
 for id in $apps; do
-  ref=$(ostree refs --repo="$out/repo" | grep -m1 "^app/$id/")
+  # From the list, not from a pipe: grep -m1 leaves at the first match,
+  # and under pipefail a writer that is cut off fails the script.
+  ref=$(grep -m1 "^app/$id/" <<<"$all_refs")
   # Base apps without metainfo (the ATL engine) are installed by id, not
   # from the page or GNOME Software.
   meta=$(ostree cat --repo="$out/repo" "$ref" "/files/share/metainfo/$id.metainfo.xml" 2>/dev/null) ||

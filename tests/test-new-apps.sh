@@ -75,9 +75,8 @@ refuses "app without a first release" "example/unreleased has no stable release"
 
 # A good line is compared and the site has nothing against it: no note.
 cp "$tmp/base.txt" "$APPS_FILE"; echo "example/fixture" >> "$APPS_FILE"
-if "$check" "$tmp/base.txt" 2>&1 | grep -q "not compared"; then
-  fail "a site that answers: said it was not compared"
-fi
+output=$("$check" "$tmp/base.txt" 2>&1) || fail "a site that answers: refused: $output"
+[[ $output != *"not compared"* ]] || fail "a site that answers: said it was not compared"
 
 # The site has the app of example/fixture already.
 for arch in x86_64 aarch64; do
@@ -91,7 +90,7 @@ new "example/moved"
 refuses "an app that a line from before brings" \
   "app/org.example.Fixture/x86_64/master is already published"
 refuses "an app that a line from before brings" "the site is older than apps.txt"
-# SITE_URL as Pages gives it, with a slash at the end.
+# A site address with a slash at the end is the same site.
 SITE_URL=$site/ refuses "a site address with a slash at the end" "is already published"
 new "Example/Fixture"
 refuses "the same repository in another spelling" "is already published"
@@ -115,6 +114,35 @@ answers "the refs are refused" 403 /repo/refs/heads/app/ "HTTP 403"
 answers "too many requests" 429 /repo/refs/heads/app/ "HTTP 429"
 answers "a redirect is not a yes" 301 /repo/ "HTTP 301 for repo/refs/heads/appstream2/x86_64"
 answers "the whole site fails" 500 / "HTTP 500"
+# A clash that is proven stays one, whichever other ref gets no answer:
+# the site has the app for both architectures, one of them fails.
+for arch in aarch64 x86_64; do
+  echo "503 /repo/refs/heads/app/org.example.Fixture/$arch/" > "$tmp/site/.answer"
+  refuses "a clash, and no answer for $arch" "is already published"
+  rm "$tmp/site/.answer"
+done
+# With a move, both is said: what was taken as a move and what was not
+# compared.
+printf 'example/unreleased\nexample/moved\n' > "$APPS_FILE"
+echo "503 /repo/refs/heads/app/org.example.Fixture/x86_64/" > "$tmp/site/.answer"
+passes "a move, and no answer for x86_64" "Taken as a move"
+passes "a move, and no answer for x86_64" "does not answer as expected (HTTP 503"
+rm "$tmp/site/.answer"
+new "example/moved"
+# curl that dies without a word (killed, no room for its message).
+mkdir -p "$tmp/silent"
+printf '#!/bin/sh\nexit 7\n' > "$tmp/silent/curl"
+chmod +x "$tmp/silent/curl"
+PATH=$tmp/silent:$PATH passes "curl fails without a message" \
+  "does not answer as expected (curl gave no reason): not compared"
+# The same for the refs only: the first request is answered.
+cat > "$tmp/silent/curl" <<EOF
+#!/bin/sh
+case "\$*" in *appstream2*) exec $(command -v curl) "\$@" ;; esac
+exit 7
+EOF
+PATH=$tmp/silent:$PATH passes "curl fails without a message for the refs" \
+  "does not answer as expected (curl gave no reason): not compared"
 # Another layout: a site without the ref every repository has.
 mv "$tmp/site/repo/refs/heads/appstream2" "$tmp/site/repo/refs/heads/appstream-away"
 passes "a site laid out differently" "does not answer as expected (no repo/refs/heads/appstream2/x86_64)"

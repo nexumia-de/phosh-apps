@@ -41,7 +41,7 @@ be able to reach, and asks one host:
   nothing was compared, so a clash with a published app is only seen
   by the pull request's run in GitHub Actions.
 
- `scripts/check.sh --live`, the whole site from the apps'
+`scripts/check.sh --live`, the whole site from the apps'
 releases with a throwaway key, also needs GitHub release downloads
 through `gh api`; it takes about four minutes and leaves about 900 MB
 in `_site/` (ignored by Git). `scripts/check.sh <bundle-dir>` builds

@@ -63,8 +63,9 @@ for ref in $refs appstream2/x86_64; do
   [[ -f $out/repo/refs/heads/$ref ]] || fail "no file repo/refs/heads/$ref"
 done
 # What GNOME Software reads: written by flatpak build-update-repo.
+all=$(ostree refs --repo="$out/repo")
 for arch in x86_64 aarch64; do
-  ostree refs --repo="$out/repo" | grep -qx "appstream2/$arch" ||
+  grep -qx "appstream2/$arch" <<<"$all" ||
     fail "no appstream2/$arch: the repository was not updated"
 done
 [[ -s $out/repo/summary && -s $out/repo/summary.sig ]] || fail "no signed summary"

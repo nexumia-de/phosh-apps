@@ -85,30 +85,43 @@ gone=$(comm -13 <(listed "$current") <(listed "$base"))
 if [[ -z $site ]]; then
   note "SITE_URL is not set: not compared with the apps that are published already."
 else
-  twice=() unknown=''
+  twice=() compared=1 why=''
+  # why_not: the site gave no yes or no; the reason is in site.log, and
+  # empty when curl died without a word.
+  why_not() {
+    compared=0
+    why=$(tr '\n' ' ' < "$tmp/site.log")
+    why=${why% }
+    why=${why:-curl gave no reason}
+  }
   # A ref every published repository has (flatpak build-update-repo
   # writes it): without it this is not the site, or not as it is read.
   state=0; published appstream2/x86_64 || state=$?
   case $state in
-    1) unknown="no repo/refs/heads/appstream2/x86_64" ;;
-    2) unknown=$(tr '\n' ' ' < "$tmp/site.log") ;;
+    1) compared=0 why="no repo/refs/heads/appstream2/x86_64" ;;
+    2) why_not ;;
   esac
-  for ref in $refs; do
-    [[ -z $unknown ]] || break
-    state=0; published "$ref" || state=$?
-    case $state in
-      0) twice+=("$ref") ;;
-      2) unknown=$(tr '\n' ' ' < "$tmp/site.log") ;;
-    esac
-  done
-  if [[ -n $unknown ]]; then
-    note "the published site $site does not answer as expected (${unknown% }): not compared with the apps that are published already."
-  elif (( ${#twice[@]} )) && [[ -n $gone ]]; then
-    note "already published: ${twice[*]}. Taken as a move, because the change also removes or changes: ${gone//$'\n'/, }."
-  elif (( ${#twice[@]} )); then
+  if (( compared )); then
+    # Every ref is asked, also after one without an answer: one that the
+    # site has is a clash whatever the others say.
+    for ref in $refs; do
+      state=0; published "$ref" || state=$?
+      case $state in
+        0) twice+=("$ref") ;;
+        2) why_not ;;
+      esac
+    done
+  fi
+  if (( ${#twice[@]} )) && [[ -z $gone ]]; then
     printf '::error::%s is already published by a line that stays in apps.txt; remove or change that line if the app moves\n' "${twice[@]}" >&2
     echo "check-new-apps: if no line of apps.txt brings this app any more, the site is older than apps.txt: wait for the next publishing run." >&2
     exit 1
+  fi
+  if (( ${#twice[@]} )); then
+    note "already published: ${twice[*]}. Taken as a move, because the change also removes or changes: ${gone//$'\n'/, }."
+  fi
+  if (( ! compared )); then
+    note "the published site $site does not answer as expected ($why): not compared with the apps that are published already."
   fi
 fi
 echo "check-new-apps: passed."
