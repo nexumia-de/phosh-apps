@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A published site for tests/test-new-apps.sh: serves the files of a
+"""A published site for tests/test-keep-published.sh: serves the files of a
 directory on 127.0.0.1, or answers with a status that is asked for.
 
 Usage: site-server.py ROOT PORT-FILE

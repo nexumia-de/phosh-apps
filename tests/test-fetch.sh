@@ -125,6 +125,8 @@ refuses "twice in another spelling" "listed twice" "$fetch" --check
 printf 'example/one org.example.App\nexample/two org.example.App\n' > "$APPS_FILE"
 refuses "one app on two lines" "org.example.App is listed twice" "$fetch" --check
 refuses "one app on two lines, download" "org.example.App is listed twice" "$fetch" "$tmp/none"
+printf 'example/base org.example.Base\nExample/Base org.example.Base engine\n' > "$APPS_FILE"
+refuses "one app from two releases of a repository" "org.example.Base is listed twice" "$fetch" --check
 echo "example/one" > "$APPS_FILE"
 refuses "no app id" "example/one: '' is not an app id" "$fetch" --check
 echo "example/several one-v*" > "$APPS_FILE"

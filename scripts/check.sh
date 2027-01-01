@@ -11,10 +11,8 @@
 #                scripts/build-site.sh on them with bundles made on the
 #                spot, signed with a throwaway key, into _site, also
 #                with broken releases and a published site on 127.0.0.1;
-#                the lines
-#                of apps.txt that main does not have, against the apps'
-#                real releases and the published site
-#                (scripts/check-new-apps.sh)
+#                the lines of apps.txt that main does not have, against
+#                the apps' real releases (scripts/check-new-apps.sh)
 #   BUNDLE-DIR   builds the site from the *.flatpak files there
 #   --live       downloads the bundles of every app in apps.txt with gh
 #                and builds the whole site, as the publishing run does,
@@ -22,14 +20,12 @@
 #                changing how bundles are downloaded or imported
 #
 # Only a change to apps.txt asks GitHub for releases, and only for its
-# new lines (with gh), and the published site whether it has their apps
-# already: a broken release of another app must not turn every pull
-# request here red, and a new line that would turn the publishing run red
-# should not be merged (what is and is not seen: check-new-apps.sh). The
-# lines are compared with main, fetched from origin.
+# new lines (with gh): a broken release of another app must not turn every
+# pull request here red, and a new line that would turn the publishing run
+# red should not be merged. The lines are compared with main, fetched from
+# origin.
 # Installs missing apt packages. SITE_URL is the address written into
-# the site and the published site that is asked about new lines
-# (default https://flatpak.nexumia.de).
+# the site (default https://flatpak.nexumia.de).
 set -euo pipefail
 mode=tests
 case ${1:-} in

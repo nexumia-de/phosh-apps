@@ -7,9 +7,8 @@
 # choice of bundles against recorded release lists and a site built from
 # bundles made on the spot, signed with a throwaway key. Only the lines a
 # pull request adds to apps.txt are checked against the apps' releases
-# and against the apps the site has already, so a broken release of
-# another app shows in the publishing run, not in the pull requests here. What
-# such a check cannot see: scripts/check-new-apps.sh. It never gets the
+# (scripts/check-new-apps.sh), so a broken release of another app shows in
+# the publishing run, not in the pull requests here. It never gets the
 # signing key and deploys nothing.
 name: Publish
 

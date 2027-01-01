@@ -118,18 +118,10 @@ installs missing packages:
   lines of `apps.txt` that `main` on `origin` does not have are
   downloaded from the apps' real releases with `gh` and imported. A
   mistyped repository or app id, an app without its first release, a
-  release without aarch64 or a missing tag fails here, before the merge. So
-  does a new line whose app the published site (`SITE_URL`) has already
-  while no line is removed or changed: the publishing run would import
-  the app twice and fail. The site answers 200 for an app it has and
-  404 for one it has not; with any other answer, or none, that app is
-  not compared and the run prints a note, unless another answer already
-  refuses the line. Not seen either: a clash when the
-  change also removes or changes another line (taken as a move, with a
-  note), a clash with an app whose line is merged but not published
-  yet, and, on a branch behind `main`, lines the branch lacks count as
-  removed. A site that is older than `apps.txt` can also refuse a line
-  wrongly until the next publishing run.
+  release without aarch64 or a missing tag fails here, before the merge.
+  A second line for an app that is listed already fails without any
+  download: `scripts/fetch-bundles.sh --check` takes an app id once, and
+  a line can publish only the app it names.
 
 Lines that were in `apps.txt` before are not asked: a broken release of
 another app turns the publishing run red, not every pull request here. So a
@@ -154,4 +146,4 @@ builds from local bundles.
    the line can only be merged once the release is there.
    An app that moves to another repository or release: change or remove
    its old line in the same pull request; with the old line kept the
-   check refuses the new one, because the site has the app already.
+   check refuses the list, because an app id may be on one line only.

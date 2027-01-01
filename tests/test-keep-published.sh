@@ -126,7 +126,8 @@ ostree pull --repo="$tmp/client" site $devel/aarch64/master >/dev/null 2>"$tmp/p
 
 restore
 edit fixture/tag-nightly.json '.assets |= map(select(.name | contains("aarch64") | not))'
-publishes "a nightly release without aarch64" ""
+# A site address with a slash at the end is the same site.
+SITE_URL=$SITE_URL/ publishes "a nightly release without aarch64" ""
 same old $devel/aarch64/master runtime/org.example.Fixture.Devel.Sources/aarch64/master
 same new $devel/x86_64/master
 
@@ -182,7 +183,7 @@ sed -i '$d' "$APPS_FILE"
 # Whether the site has the app is not known: publishing could remove the
 # last good build, so nothing is.
 rm "$GH_DATA/example/own/latest.json"
-for rule in "503 /repo/refs/heads/app/" "500 /" "404 /" "503 /repo/objects/"; do
+for rule in "503 /repo/refs/heads/app/" "301 /repo/refs/heads/app/" "500 /" "404 /" "503 /repo/objects/"; do
   echo "$rule" > "$tmp/site/.answer"
   stops "the site answers $rule" "cannot be kept; nothing is published"
   rm "$tmp/site/.answer"
