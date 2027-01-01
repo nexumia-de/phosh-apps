@@ -5,15 +5,19 @@ directory on 127.0.0.1, or answers with a status that is asked for.
 Usage: site-server.py ROOT PORT-FILE
 
 The port it got is written to PORT-FILE. While ROOT/.answer exists and
-holds "STATUS PREFIX", every path that starts with PREFIX gets that
-status instead (a 3xx with a Location). A path is taken as it is sent:
+holds "STATUS PREFIX [TIMES]", every path that starts with PREFIX gets
+that status instead (a 3xx with a Location), with TIMES only the first
+requests after the server started. A path is taken as it is sent:
 "//repo" is not "/repo".
 """
 import http.server
 import sys
+import threading
 from pathlib import Path
 
 ROOT = Path(sys.argv[1]).resolve()
+LOCK = threading.Lock()
+limited = 0  # answers given by a rule with TIMES
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -29,11 +33,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(body)
 
+    def applies(self, times):
+        global limited
+        if not times:
+            return True
+        with LOCK:
+            limited += 1
+            return limited <= int(times[0])
+
     def do_GET(self):
         rule = ROOT / ".answer"
         if rule.is_file():
-            status, prefix = rule.read_text().split()
-            if self.path.startswith(prefix):
+            status, prefix, *times = rule.read_text().split()
+            if self.path.startswith(prefix) and self.applies(times):
                 location = "http://127.0.0.1:9/" if status[0] == "3" else None
                 return self.answer(int(status), b"fault", location)
         # As it was sent: http.server takes "//" at the start for "/".

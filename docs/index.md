@@ -14,3 +14,7 @@ Change history: one file per entry in [log.d/](log.d/), entries until
 # Concepts
 
 * [Dev environment hosts](dev-environment.md) - Hosts the cloud environment must allow to check the published repository.
+
+# Decisions
+
+* [An app without a usable release stays as published](decisions/keep-published-apps.md) - What the publishing run does when an app's release is missing, empty or incomplete.

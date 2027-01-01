@@ -2,8 +2,9 @@
 # Downloads the latest bundles of every app in apps.txt with gh, or only
 # checks apps.txt.
 #
-#   scripts/fetch-bundles.sh DIR       download into DIR
-#   scripts/fetch-bundles.sh --check   check the lines of apps.txt, no network
+#   scripts/fetch-bundles.sh [--keep-going] DIR   download into DIR
+#   scripts/fetch-bundles.sh --check              check the lines of
+#                                                 apps.txt, no network
 #
 # Which release of an app is taken is the contract with the apps' Flatpak
 # workflow (phosh-toolkit docs/app-repository.md, "Contract"):
@@ -25,7 +26,10 @@
 # path which app they may carry. A download that is not what GitHub
 # recorded for the asset (its digest) fails the run. So does a listed app
 # without its release, instead of silently disappearing from the
-# repository. APPS_FILE names another list (tests).
+# repository, and a nightly release without bundles. With --keep-going
+# none of this stops the other apps: the reason is printed and the
+# channel's directory stays empty, which tells build-repo.sh that the app
+# should be there. APPS_FILE names another list (tests).
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -124,8 +128,33 @@ download() {
   done <<<"$assets"
 }
 
-has_release() {
-  gh api "repos/$1/releases/tags/$2" >/dev/null 2>&1
+# take <owner/repo> <latest | tags/<tag>> <dir> [<message>]: download,
+# or after a failure, with --keep-going, an empty directory.
+take() {
+  local app=$1 release=$2 dir=$3 message=${4:-}
+  if download "$app" "$release" "$dir"; then return 0; fi
+  [[ -z $message ]] || echo "$message" >&2
+  nothing "$dir"
+}
+
+# nothing <dir>: a channel that should have bundles and has none.
+nothing() {
+  [[ -n $keep_going ]] || return 1
+  rm -rf "$1"
+  mkdir -p "$1"
+}
+
+# take_nightly <owner/repo> <tag> <dir>: the nightly release, if there is
+# one. Only GitHub's 404 says that there is none; after any other error
+# the nightly app would silently disappear.
+take_nightly() {
+  local app=$1 tag=$2 dir=$3 error
+  if error=$(gh api "repos/$app/releases/tags/$tag" 2>&1 >/dev/null); then
+    take "$app" "tags/$tag" "$dir"
+  elif [[ $error != *"HTTP 404"* ]]; then
+    echo "$app: cannot ask for release $tag: $error" >&2
+    nothing "$dir"
+  fi
 }
 
 fetch() {
@@ -134,36 +163,33 @@ fetch() {
     dir=$bundles/$id
     if [[ $tag == *'*'* ]]; then
       prefix=${tag%v\*}
-      stable=$(newest_release "$app" "$tag")
-      [[ -n $stable ]] || { echo "$app has no stable release $tag" >&2; exit 1; }
-      download "$app" "tags/$stable" "$dir/stable"
-      if has_release "$app" "${prefix}nightly"; then
-        download "$app" "tags/${prefix}nightly" "$dir/nightly"
+      stable=$(newest_release "$app" "$tag") || stable=''
+      if [[ -n $stable ]]; then
+        take "$app" "tags/$stable" "$dir/stable"
+      else
+        echo "$app has no stable release $tag" >&2
+        nothing "$dir/stable"
       fi
-      continue
-    fi
-    if [[ -n $tag ]]; then
-      download "$app" "tags/$tag" "$dir/$tag" ||
-        { echo "$app has no release $tag" >&2; exit 1; }
-      continue
-    fi
-    # A listed app without a stable release fails the run instead of
-    # silently disappearing from the repository.
-    download "$app" latest "$dir/stable" ||
-      { echo "$app has no stable release (a tag v<version>)" >&2; exit 1; }
-    if has_release "$app" nightly; then
-      download "$app" tags/nightly "$dir/nightly"
+      take_nightly "$app" "${prefix}nightly" "$dir/nightly"
+    elif [[ -n $tag ]]; then
+      take "$app" "tags/$tag" "$dir/$tag" "$app has no release $tag"
+    else
+      take "$app" latest "$dir/stable" \
+        "$app has no stable release (a tag v<version>)"
+      take_nightly "$app" nightly "$dir/nightly"
     fi
   done
 }
 
+keep_going=
+if [[ ${1:-} == --keep-going ]]; then keep_going=1; shift; fi
 case ${1:-} in
   --check)
     check_lines
     echo "apps.txt: $(lines | wc -l) lines, all well-formed."
     ;;
   '' | -*)
-    echo "usage: fetch-bundles.sh DIR | --check" >&2
+    echo "usage: fetch-bundles.sh [--keep-going] DIR | --check" >&2
     exit 2
     ;;
   *)

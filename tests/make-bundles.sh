@@ -11,10 +11,12 @@
 #   org.example.Own               the app of a repository that also attaches
 #   org.example.Own-extra         a bundle that carries org.example.Fixture
 #
-# Usage: make-bundles.sh DIR
+# BUILD is written into each, so that two runs make different builds.
+#
+# Usage: make-bundles.sh DIR [BUILD]
 set -euo pipefail
-(( $# == 1 )) || { echo "usage: make-bundles.sh DIR" >&2; exit 2; }
-out=$1
+(( $# == 1 || $# == 2 )) || { echo "usage: make-bundles.sh DIR [BUILD]" >&2; exit 2; }
+out=$1 build=${2:-}
 data=$(cd "$(dirname "$0")" && pwd)/data/github/example
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -25,6 +27,7 @@ bundle() {
   local id=$1 name=$2 arch=$3 file=${4:-$1-$3} app
   app=$work/$file
   mkdir -p "$app/files/share/metainfo" "$app/export"
+  echo "$build" > "$app/files/build"
   cat > "$app/metadata" <<EOF
 [Application]
 name=$id
@@ -54,7 +57,7 @@ sources() {
   local id=$1.Sources arch=$2 dir=$work/$1-sources-$2
   mkdir -p "$dir/usr" "$dir/files"
   printf '[Runtime]\nname=%s\n' "$id" > "$dir/metadata"
-  echo "the source of $1" > "$dir/usr/source"
+  echo "the source of $1 $build" > "$dir/usr/source"
   flatpak build-export --runtime --arch="$arch" "$work/repo" "$dir" >/dev/null
   flatpak build-bundle --runtime --arch="$arch" "$work/repo" "$out/$1-sources-$arch.flatpak" "$id"
 }

@@ -10,7 +10,8 @@
 # with several: the stable app from the newest release whose tag matches
 # (e.g. emptio-v0.1.0), the nightly app from the pre-release
 # "<prefix>nightly" (e.g. emptio-nightly). A stable release without the
-# stable app for x86_64 and aarch64 fails the publish run.
+# stable app for x86_64 and aarch64 turns the publish run red; the app
+# stays as it was published before.
 nexumia-de/cirro de.nexumia.Cirro
 nexumia-de/android_translation_layer de.nexumia.atl.BaseApp engine
 nexumia-de/ephyra de.nexumia.Ephyra

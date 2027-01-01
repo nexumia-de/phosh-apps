@@ -4,7 +4,8 @@
 # tests/data/github/<owner>/<repo>/ (GH_DATA names another directory).
 # An asset is the file GH_ASSETS/<id> (tests/make-bundles.sh), or its id
 # as text without one. Anything else fails, as gh does for a release
-# that is not there.
+# that is not there; an answer <name>.json.error is an error other than
+# that, and holds its message.
 set -euo pipefail
 data=${GH_DATA:-$(cd "$(dirname "$0")" && pwd)/data/github}
 
@@ -40,5 +41,6 @@ case $rest in
   *) echo "gh stand-in: no answer for $path" >&2; exit 1 ;;
 esac
 file=$data/$repo/$file
+if [[ -f $file.error ]]; then cat "$file.error" >&2; exit 1; fi
 [[ -f $file ]] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
 if [[ -n $filter ]]; then jq -r "$filter" "$file"; else cat "$file"; fi

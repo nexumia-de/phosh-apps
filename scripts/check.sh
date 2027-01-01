@@ -9,19 +9,22 @@
 #   (none)       apps.txt is well-formed; the tests in tests/: the choice
 #                of bundles against recorded release lists, and
 #                scripts/build-site.sh on them with bundles made on the
-#                spot, signed with a throwaway key, into _site; the lines
+#                spot, signed with a throwaway key, into _site, also
+#                with broken releases and a published site on 127.0.0.1;
+#                the lines
 #                of apps.txt that main does not have, against the apps'
 #                real releases and the published site
 #                (scripts/check-new-apps.sh)
 #   BUNDLE-DIR   builds the site from the *.flatpak files there
 #   --live       downloads the bundles of every app in apps.txt with gh
-#                and builds the whole site, as the publishing run does:
-#                before changing how bundles are downloaded or imported
+#                and builds the whole site, as the publishing run does,
+#                but fails on an app without a usable release: before
+#                changing how bundles are downloaded or imported
 #
 # Only a change to apps.txt asks GitHub for releases, and only for its
 # new lines (with gh), and the published site whether it has their apps
 # already: a broken release of another app must not turn every pull
-# request here red, and a new line that would stop the publishing run
+# request here red, and a new line that would turn the publishing run red
 # should not be merged (what is and is not seen: check-new-apps.sh). The
 # lines are compared with main, fetched from origin.
 # Installs missing apt packages. SITE_URL is the address written into
@@ -44,9 +47,7 @@ esac
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 # jq: tests/gh, the stand-in for gh, filters the recorded answers with it.
-# curl: check-new-apps.sh asks the published site with it.
-scripts/install-tools.sh jq curl
-
+scripts/install-tools.sh jq
 
 # The key and the downloaded bundles (build-site.sh uses mktemp) go away at
 # the end. The key's directory ignores TMPDIR: gpg-agent's socket is in it,
@@ -82,6 +83,7 @@ if [[ $mode == tests ]]; then
   scripts/fetch-bundles.sh --check
   tests/test-fetch.sh
   tests/test-site.sh _site
+  tests/test-keep-published.sh
   tests/test-new-apps.sh
   base_apps "$tmp/base-apps.txt"
   scripts/check-new-apps.sh "$tmp/base-apps.txt"
