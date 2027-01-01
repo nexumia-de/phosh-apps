@@ -10,11 +10,19 @@
 # The new lines are imported on their own, so an app that a line from
 # before already brings would not be seen, and the publishing run, which
 # imports both, fails on the second. That is asked of the published site
-# (SITE_URL), not of the other apps' releases: an app id of a new line
-# that the site already has is refused, unless the change also removes
-# or changes a line, which is how an app moves to another repository or
-# release. Not seen: a clash hidden behind such a removed line, and any
-# clash while the site cannot be reached (a note says so).
+# (SITE_URL), not of the other apps' releases: an app of a new line that
+# the site already has is refused, unless the change also removes or
+# changes a line, which is how an app moves to another repository or
+# release. The site answers 200 for a ref it has and 404 for one it has
+# not; any other answer, or none, means that nothing was compared, and a
+# note says so.
+#
+# Not seen, besides that: a clash hidden behind a removed or changed
+# line; a clash with an app whose line is merged but not published yet
+# (the site is older than apps.txt); and, run on a branch that is behind
+# main, the lines the branch lacks count as removed. The other way
+# round, a site that still has an app whose line is gone from main
+# refuses a new line for it until the next publishing run.
 #
 #   GPG_KEY_ID=<fingerprint> SITE_URL=https://flatpak.nexumia.de \
 #     scripts/check-new-apps.sh BASE-APPS-FILE
@@ -56,10 +64,18 @@ note() {
   if [[ ${GITHUB_ACTIONS:-} == true ]]; then echo "::warning::$1"; else echo "check-new-apps: note: $1"; fi
 }
 
-# published <ref>: the site's repository has this ref (an archive
-# repository serves one file per ref).
+# published <ref>: 0 if the site's repository has this ref (an archive
+# repository serves one file per ref), 1 if it answers 404, 2 for any
+# other answer (a redirect is not followed) or none; why is in site.log.
 published() {
-  curl -fsS -m 15 -o /dev/null "$site/repo/refs/heads/$1" 2>/dev/null
+  local code
+  code=$(curl -sS -m 15 -o /dev/null -w '%{http_code}' \
+    "$site/repo/refs/heads/$1" 2>"$tmp/site.log") || return 2
+  case $code in
+    200) return 0 ;;
+    404) return 1 ;;
+    *) echo "HTTP $code for repo/refs/heads/$1" > "$tmp/site.log"; return 2 ;;
+  esac
 }
 
 site=${SITE_URL:-}
@@ -68,17 +84,30 @@ refs=$(ostree refs --repo="$tmp/repo" | grep '^app/' | sort)
 gone=$(comm -13 <(listed "$current") <(listed "$base"))
 if [[ -z $site ]]; then
   note "SITE_URL is not set: not compared with the apps that are published already."
-elif ! curl -fsS -m 15 -o /dev/null "$site/repo/config" 2>"$tmp/site.log"; then
-  note "the published site $site cannot be reached ($(tr '\n' ' ' < "$tmp/site.log")): not compared with the apps that are published already."
 else
-  twice=()
+  twice=() unknown=''
+  # A ref every published repository has (flatpak build-update-repo
+  # writes it): without it this is not the site, or not as it is read.
+  state=0; published appstream2/x86_64 || state=$?
+  case $state in
+    1) unknown="no repo/refs/heads/appstream2/x86_64" ;;
+    2) unknown=$(tr '\n' ' ' < "$tmp/site.log") ;;
+  esac
   for ref in $refs; do
-    if published "$ref"; then twice+=("$ref"); fi
+    [[ -z $unknown ]] || break
+    state=0; published "$ref" || state=$?
+    case $state in
+      0) twice+=("$ref") ;;
+      2) unknown=$(tr '\n' ' ' < "$tmp/site.log") ;;
+    esac
   done
-  if (( ${#twice[@]} )) && [[ -n $gone ]]; then
+  if [[ -n $unknown ]]; then
+    note "the published site $site does not answer as expected (${unknown% }): not compared with the apps that are published already."
+  elif (( ${#twice[@]} )) && [[ -n $gone ]]; then
     note "already published: ${twice[*]}. Taken as a move, because the change also removes or changes: ${gone//$'\n'/, }."
   elif (( ${#twice[@]} )); then
     printf '::error::%s is already published by a line that stays in apps.txt; remove or change that line if the app moves\n' "${twice[@]}" >&2
+    echo "check-new-apps: if no line of apps.txt brings this app any more, the site is older than apps.txt: wait for the next publishing run." >&2
     exit 1
   fi
 fi

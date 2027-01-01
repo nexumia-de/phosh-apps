@@ -24,8 +24,9 @@
 # request here red, and a new line that would stop the publishing run
 # should not be merged (what is and is not seen: check-new-apps.sh). The
 # lines are compared with main, fetched from origin.
-# Installs missing apt packages. SITE_URL overrides the address written
-# into the site.
+# Installs missing apt packages. SITE_URL is the address written into
+# the site and the published site that is asked about new lines
+# (default https://flatpak.nexumia.de).
 set -euo pipefail
 mode=tests
 case ${1:-} in
@@ -43,7 +44,8 @@ esac
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 # jq: tests/gh, the stand-in for gh, filters the recorded answers with it.
-scripts/install-tools.sh jq
+# curl: check-new-apps.sh asks the published site with it.
+scripts/install-tools.sh jq curl
 
 
 # The key and the downloaded bundles (build-site.sh uses mktemp) go away at

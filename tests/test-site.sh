@@ -57,6 +57,11 @@ app/org.example.Fixture.Devel/x86_64/master
 app/org.example.Fixture/aarch64/master
 app/org.example.Fixture/x86_64/master"
 [[ $refs == "$want" ]] || fail "refs: $refs"
+# One file per ref: what scripts/check-new-apps.sh asks the published
+# site for.
+for ref in $refs appstream2/x86_64; do
+  [[ -f $out/repo/refs/heads/$ref ]] || fail "no file repo/refs/heads/$ref"
+done
 # What GNOME Software reads: written by flatpak build-update-repo.
 for arch in x86_64 aarch64; do
   ostree refs --repo="$out/repo" | grep -qx "appstream2/$arch" ||

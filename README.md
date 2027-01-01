@@ -107,9 +107,14 @@ installs missing packages:
   without aarch64 or a missing tag fails here, before the merge. So
   does a new line whose app the published site (`SITE_URL`) has already
   while no line is removed or changed: the publishing run would import
-  the app twice and fail. Not seen: such a clash when the change also
-  removes or changes another line (taken as a move), or while the site
-  cannot be reached; the run prints a note then.
+  the app twice and fail. The site answers 200 for an app it has and
+  404 for one it has not; with any other answer, or none, nothing is
+  compared and the run prints a note. Not seen either: a clash when the
+  change also removes or changes another line (taken as a move, with a
+  note), a clash with an app whose line is merged but not published
+  yet, and, on a branch behind `main`, lines the branch lacks count as
+  removed. A site that is older than `apps.txt` can also refuse a line
+  wrongly until the next publishing run.
 
 Lines that were in `apps.txt` before are not asked: a broken release of
 another app fails the publishing run, not every pull request here. So a

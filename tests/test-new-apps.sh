@@ -3,7 +3,8 @@
 # checked against the releases, and a line that would stop the publishing
 # run fails, also one whose app the site has already. Against recorded
 # release lists, bundles made on the spot (tests/gh,
-# tests/make-bundles.sh) and a site in a directory; no network.
+# tests/make-bundles.sh) and a site on 127.0.0.1 (tests/site-server.py);
+# no network.
 # GNUPGHOME holds the key GPG_KEY_ID.
 set -euo pipefail
 : "${GPG_KEY_ID:?set GPG_KEY_ID}" "${GNUPGHOME:?set GNUPGHOME}"
@@ -13,11 +14,19 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 "$here/make-bundles.sh" "$tmp/made"
 export PATH=$here:$PATH GH_ASSETS=$tmp/made/assets APPS_FILE=$tmp/apps.txt
-# The published site: an archive repository serves a file per ref. It
-# has no app at first.
-mkdir -p "$tmp/site/repo/refs/heads"
-touch "$tmp/site/repo/config"
-export SITE_URL=file://$tmp/site/
+# The published site (tests/site-server.py): an archive repository
+# serves a file per ref. It has no app at first, only what every
+# published repository has.
+mkdir -p "$tmp/site/repo/refs/heads/appstream2"
+touch "$tmp/site/repo/refs/heads/appstream2/x86_64"
+"$here/site-server.py" "$tmp/site" "$tmp/port" &
+server=$!
+trap 'kill "$server" 2>/dev/null || true; rm -rf "$tmp"' EXIT
+for _ in $(seq 50); do [[ -s $tmp/port ]] && break; sleep 0.1; done
+[[ -s $tmp/port ]] || { echo "the site server did not start" >&2; exit 1; }
+export no_proxy=127.0.0.1 NO_PROXY=127.0.0.1
+site=http://127.0.0.1:$(cat "$tmp/port")
+export SITE_URL=$site
 
 failed=0
 fail() { echo "FAILED: $*" >&2; failed=1; }
@@ -64,6 +73,12 @@ sed -i 's|^example/unreleased$|example/unreleased old|' "$tmp/base.txt"
 new "example/unreleased"
 refuses "app without a first release" "example/unreleased has no stable release"
 
+# A good line is compared and the site has nothing against it: no note.
+cp "$tmp/base.txt" "$APPS_FILE"; echo "example/fixture" >> "$APPS_FILE"
+if "$check" "$tmp/base.txt" 2>&1 | grep -q "not compared"; then
+  fail "a site that answers: said it was not compared"
+fi
+
 # The site has the app of example/fixture already.
 for arch in x86_64 aarch64; do
   mkdir -p "$tmp/site/repo/refs/heads/app/org.example.Fixture/$arch"
@@ -75,17 +90,40 @@ printf 'example/unreleased\nexample/fixture\n' > "$tmp/base.txt"
 new "example/moved"
 refuses "an app that a line from before brings" \
   "app/org.example.Fixture/x86_64/master is already published"
+refuses "an app that a line from before brings" "the site is older than apps.txt"
+# SITE_URL as Pages gives it, with a slash at the end.
+SITE_URL=$site/ refuses "a site address with a slash at the end" "is already published"
 new "Example/Fixture"
 refuses "the same repository in another spelling" "is already published"
 # The old line goes, the new one comes: the app moved.
 printf 'example/unreleased\nexample/moved\n' > "$APPS_FILE"
 passes "a clean move" "Taken as a move"
 passes "a clean move" "check-new-apps: passed."
-# Without the site nothing is compared, and the run says so.
+
+# Whatever is not a clear yes or no: nothing is compared, and the run
+# says so, with the reason.
 new "example/moved"
-SITE_URL=file://$tmp/nowhere passes "site out of reach" "cannot be reached"
+# answers <name> <status> <path prefix> <text in the note>
+answers() {
+  echo "$2 $3" > "$tmp/site/.answer"
+  passes "$1" "does not answer as expected ($4"
+  passes "$1" "not compared with the apps that are published already"
+  rm "$tmp/site/.answer"
+}
+answers "the server fails for the refs" 503 /repo/refs/heads/app/ "HTTP 503 for repo/refs/heads/app/org.example.Fixture/"
+answers "the refs are refused" 403 /repo/refs/heads/app/ "HTTP 403"
+answers "too many requests" 429 /repo/refs/heads/app/ "HTTP 429"
+answers "a redirect is not a yes" 301 /repo/ "HTTP 301 for repo/refs/heads/appstream2/x86_64"
+answers "the whole site fails" 500 / "HTTP 500"
+# Another layout: a site without the ref every repository has.
+mv "$tmp/site/repo/refs/heads/appstream2" "$tmp/site/repo/refs/heads/appstream-away"
+passes "a site laid out differently" "does not answer as expected (no repo/refs/heads/appstream2/x86_64)"
+mv "$tmp/site/repo/refs/heads/appstream-away" "$tmp/site/repo/refs/heads/appstream2"
+refuses "the site as before, again" "is already published"
+SITE_URL=http://127.0.0.1:9 passes "site out of reach" "does not answer as expected (curl:"
+SITE_URL=file://$tmp/site passes "a directory instead of a site" "does not answer as expected"
 SITE_URL='' passes "no site" "SITE_URL is not set"
-GITHUB_ACTIONS=true SITE_URL=file://$tmp/nowhere passes "site out of reach, in Actions" "::warning::the published site"
+GITHUB_ACTIONS=true SITE_URL=http://127.0.0.1:9 passes "site out of reach, in Actions" "::warning::the published site"
 
 (( failed == 0 )) || exit 1
 echo "test-new-apps: passed."

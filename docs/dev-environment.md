@@ -28,11 +28,20 @@ Infomaniak's zone editor had no effect), `flatpak.nexumia.de` reached
 GitHub Pages but still presented the `*.github.io` certificate until
 GitHub issued the custom-domain certificate.
 
-Checking a change (`scripts/check.sh`) needs no host of its own, only
-apt packages and `git fetch origin`: it works on recorded release lists
-and on bundles it makes itself. A change that adds a line to `apps.txt`
-also downloads that app's release through `gh api`, which the session
-must be able to reach. `scripts/check.sh --live`, the whole site from the apps'
+Checking a change (`scripts/check.sh`) needs apt packages and
+`git fetch origin main`; it works on recorded release lists and on
+bundles it makes itself. A change that adds a line to `apps.txt` also
+downloads that app's release through `gh api`, which the session must
+be able to reach, and asks one host:
+
+- `flatpak.nexumia.de` (2027-01-01): `scripts/check-new-apps.sh` asks
+  the published repository there whether it has the apps of the new
+  lines already (`repo/refs/heads/…`). Blocked in the cloud session on
+  that day (proxy `403`): the check then passes with the note that
+  nothing was compared, so a clash with a published app is only seen
+  by the pull request's run in GitHub Actions.
+
+ `scripts/check.sh --live`, the whole site from the apps'
 releases with a throwaway key, also needs GitHub release downloads
 through `gh api`; it takes about four minutes and leaves about 900 MB
 in `_site/` (ignored by Git). `scripts/check.sh <bundle-dir>` builds
