@@ -1,0 +1,3 @@
+{"tag_name": "two-v0.3.0", "assets": [
+  {"id": 121, "name": "org.example.Two-x86_64.flatpak"},
+  {"id": 122, "name": "org.example.Two-aarch64.flatpak"}]}

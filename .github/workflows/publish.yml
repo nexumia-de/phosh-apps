@@ -1,8 +1,13 @@
 # Imports the latest bundles of every app in apps.txt into one signed
 # Flatpak repository and deploys it to GitHub Pages. On a pull request
-# only the build job runs, and it calls scripts/check.sh: the same build
-# signed with a throwaway key, without the signing key and without
-# deploying.
+# only the build job runs, and it calls scripts/check.sh: apps.txt, the
+# choice of bundles against recorded release lists and a site built from
+# bundles made on the spot, signed with a throwaway key. Only the lines a
+# pull request adds to apps.txt are checked against the apps' releases
+# and against the apps the site has already, so a broken release of
+# another app fails the publishing run, not the pull requests here. What
+# such a check cannot see: scripts/check-new-apps.sh. It never gets the
+# signing key and deploys nothing.
 name: Publish
 
 on:
@@ -33,6 +38,8 @@ jobs:
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
       # The same command as before a push; it makes its own throwaway key.
+      # The read-only token is for the releases of apps the pull request
+      # adds to apps.txt, compared with main.
       - name: Check
         if: github.event_name == 'pull_request'
         env:

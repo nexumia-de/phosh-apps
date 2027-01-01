@@ -33,7 +33,9 @@ After that every app shows up in GNOME Software and updates arrive there.
    `owner/repo <prefix>v*`, of the newest release whose tag matches and of
    the pre-release `<prefix>nightly`: one app of a repository with several,
    e.g. `nexumia-de/domus emptio-v*`), imports them into a signed
-   repository (`scripts/build-site.sh`) and deploys it to Pages. The run
+   repository (`scripts/build-site.sh`, which calls
+   `fetch-bundles.sh`, `build-repo.sh` and `write-site.sh`) and deploys
+   it to Pages. The run
    fails, naming the app, if a stable release does not bring the stable
    app (not only `.Devel` or the sources) for both x86_64 and aarch64,
    or a release `<tag>` brings no app at all. It runs
@@ -84,10 +86,45 @@ Details: [phosh-toolkit/docs/app-repository.md](https://github.com/nexumia-de/ph
 scripts/check.sh
 ```
 
-Builds the whole site into `_site/` from the published bundles, signed
-with a throwaway key; the `build` job runs the same command on a pull
-request. It needs `gh` signed in and a Debian or Ubuntu host, and
-installs missing packages.
+Checks `apps.txt`, runs the tests in `tests/` and builds a small site
+into `_site/`, signed with a throwaway key; the `build` job runs the
+same command on a pull request. It needs a Debian or Ubuntu host and
+installs missing packages:
+
+- `tests/test-fetch.sh`: which bundles `scripts/fetch-bundles.sh` takes
+  for each kind of line in `apps.txt`, against recorded release lists
+  (`tests/data/github/`, Cirro's real one and hand-written ones) through
+  `tests/gh`, a stand-in for `gh`.
+- `tests/test-site.sh`: `scripts/build-site.sh` as the publishing run
+  calls it, with `tests/gh` serving bundles of invented apps
+  (`tests/make-bundles.sh`): a client that knows only the published key
+  pulls every app, one with another key is refused, a stable release
+  without an architecture fails the build.
+- `tests/test-new-apps.sh` and then `scripts/check-new-apps.sh`: the
+  lines of `apps.txt` that `main` on `origin` does not have are
+  downloaded from the apps' real releases with `gh` and imported. A
+  mistyped repository, an app without its first release, a release
+  without aarch64 or a missing tag fails here, before the merge. So
+  does a new line whose app the published site (`SITE_URL`) has already
+  while no line is removed or changed: the publishing run would import
+  the app twice and fail. The site answers 200 for an app it has and
+  404 for one it has not; with any other answer, or none, that app is
+  not compared and the run prints a note, unless another answer already
+  refuses the line. Not seen either: a clash when the
+  change also removes or changes another line (taken as a move, with a
+  note), a clash with an app whose line is merged but not published
+  yet, and, on a branch behind `main`, lines the branch lacks count as
+  removed. A site that is older than `apps.txt` can also refuse a line
+  wrongly until the next publishing run.
+
+Lines that were in `apps.txt` before are not asked: a broken release of
+another app fails the publishing run, not every pull request here. So a
+change that does not touch `apps.txt` needs no network besides apt and
+`git fetch origin main`. `scripts/check.sh --live` downloads the bundles of every
+app with `gh` and builds the whole site as the publishing run does
+(about four minutes, 900 MB in `_site/`); run it before changing how
+bundles are downloaded or imported. `scripts/check.sh <bundle-dir>`
+builds from local bundles.
 
 ## Add an app
 
@@ -96,4 +133,9 @@ installs missing packages.
    `permissions: { contents: write }` (see the toolkit docs).
 2. Push its first tag `v<version>`, then add `owner/repo` to
    [apps.txt](apps.txt); a listed app without a stable release fails
-   the publish run.
+   the publish run. The pull request's check downloads the bundles of
+   the new line and fails if the stable app is missing for x86_64 or
+   aarch64, so the line can only be merged once the release is there.
+   An app that moves to another repository or release: change or remove
+   its old line in the same pull request; with the old line kept the
+   check refuses the new one, because the site has the app already.

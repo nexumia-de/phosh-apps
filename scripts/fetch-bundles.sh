@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# Downloads the latest bundles of every app in apps.txt with gh, or only
+# checks apps.txt.
+#
+#   scripts/fetch-bundles.sh DIR       download into DIR
+#   scripts/fetch-bundles.sh --check   check the lines of apps.txt, no network
+#
+# Which release of an app is taken is the contract with the apps' Flatpak
+# workflow (phosh-toolkit docs/app-repository.md, "Contract"):
+#
+#   owner/repo              the stable app from GitHub's "latest release"
+#                           (never a pre-release) and, if present, the
+#                           nightly app <app id>.Devel from the
+#                           pre-release "nightly"
+#   owner/repo <tag>        the bundles of release <tag> instead (the ATL
+#                           engine, a base app for app Flatpaks generated
+#                           on the phone)
+#   owner/repo <prefix>v*   one app of a repository with several (domus):
+#                           the stable app from the newest release whose
+#                           tag matches, the nightly app from the
+#                           pre-release "<prefix>nightly"
+#
+# The bundles of a line land in DIR/<owner>_<repo>[_<prefix>]/<channel>/,
+# with the channel "stable", "nightly" or the <tag>. A listed app without
+# its release fails the run instead of silently disappearing from the
+# repository. APPS_FILE names another list (tests).
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+apps_file=${APPS_FILE:-$root/apps.txt}
+
+# Fails, as the pipeline it is read in, for a list that is missing or
+# names no app.
+lines() {
+  grep -Ev '^\s*(#|$)' "$apps_file"
+}
+
+# check_lines: every line of apps.txt is one of the three forms above and
+# is there once.
+check_lines() {
+  local app tag rest prefix bad=0 seen=$'\n' listed
+  listed=$(lines) || {
+    [[ ! -f $apps_file ]] || echo "apps.txt lists no app" >&2
+    return 1
+  }
+  while read -r app tag rest; do
+    if [[ ! $app =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]]; then
+      echo "apps.txt: '$app' is not owner/repo" >&2; bad=1
+    fi
+    if [[ -n $rest ]]; then
+      echo "apps.txt: $app: more than a repository and a tag" >&2; bad=1
+    fi
+    if [[ $tag == *'*'* ]]; then
+      prefix=${tag%v\*}
+      if [[ $tag != "${prefix}v*" || -z $prefix ]]; then
+        echo "$app: a tag pattern must be <prefix>v*, got $tag" >&2; bad=1
+      fi
+    fi
+    # GitHub takes owner and repository in any spelling of upper and
+    # lower case.
+    if [[ $seen == *$'\n'"${app,,} $tag"$'\n'* ]]; then
+      echo "apps.txt: $app $tag is listed twice" >&2; bad=1
+    fi
+    seen+="${app,,} $tag"$'\n'
+  done <<<"$listed"
+  return "$bad"
+}
+
+# Everything from GitHub comes through its REST API: `gh release` also asks
+# GraphQL, which Claude Code's cloud sessions refuse.
+
+# newest_release <owner/repo> <tag pattern>: the tag of the newest stable
+# release that matches; nothing without one.
+newest_release() {
+  local app=$1 pattern=$2 page=1 count lines releases="" tag
+  while :; do
+    # First line: how many releases the page has, drafts included.
+    lines=$(gh api "repos/$app/releases?per_page=100&page=$page" --jq \
+      'length, (.[] | select((.draft or .prerelease) | not) | "\(.published_at) \(.tag_name)")') || return 1
+    count=${lines%%$'\n'*}
+    releases+=$(tail -n +2 <<<"$lines")$'\n'
+    (( count == 100 )) || break
+    page=$((page + 1))
+  done
+  while read -r _ tag; do
+    # shellcheck disable=SC2053  # the right side is a pattern
+    if [[ $tag == $pattern ]]; then echo "$tag"; break; fi
+  done < <(sort -r <<<"$releases")
+}
+
+# download <owner/repo> <latest | tags/<tag>> <dir>: the bundles of a release.
+download() {
+  local app=$1 release=$2 dir=$3 assets id name
+  assets=$(gh api "repos/$app/releases/$release" --jq \
+    '.assets[] | select(.name | endswith(".flatpak")) | "\(.id) \(.name)"') || return 1
+  [[ -n $assets ]] || { echo "$app: no *.flatpak in release $release" >&2; return 1; }
+  mkdir -p "$dir"
+  while read -r id name; do
+    gh api -H 'Accept: application/octet-stream' \
+      "repos/$app/releases/assets/$id" > "$dir/$name" || return 1
+  done <<<"$assets"
+}
+
+has_release() {
+  gh api "repos/$1/releases/tags/$2" >/dev/null 2>&1
+}
+
+fetch() {
+  local bundles=$1 app tag dir prefix stable
+  lines | while read -r app tag; do
+    dir=$bundles/${app//\//_}
+    if [[ $tag == *'*'* ]]; then
+      prefix=${tag%v\*}
+      [[ $tag == "${prefix}v*" && -n $prefix ]] ||
+        { echo "$app: a tag pattern must be <prefix>v*, got $tag" >&2; exit 1; }
+      dir+=_${prefix%-}
+      stable=$(newest_release "$app" "$tag")
+      [[ -n $stable ]] || { echo "$app has no stable release $tag" >&2; exit 1; }
+      download "$app" "tags/$stable" "$dir/stable"
+      if has_release "$app" "${prefix}nightly"; then
+        download "$app" "tags/${prefix}nightly" "$dir/nightly"
+      fi
+      continue
+    fi
+    if [[ -n $tag ]]; then
+      download "$app" "tags/$tag" "$dir/$tag" ||
+        { echo "$app has no release $tag" >&2; exit 1; }
+      continue
+    fi
+    # A listed app without a stable release fails the run instead of
+    # silently disappearing from the repository.
+    download "$app" latest "$dir/stable" ||
+      { echo "$app has no stable release (a tag v<version>)" >&2; exit 1; }
+    if has_release "$app" nightly; then
+      download "$app" tags/nightly "$dir/nightly"
+    fi
+  done
+}
+
+case ${1:-} in
+  --check)
+    check_lines
+    echo "apps.txt: $(lines | wc -l) lines, all well-formed."
+    ;;
+  '' | -*)
+    echo "usage: fetch-bundles.sh DIR | --check" >&2
+    exit 2
+    ;;
+  *)
+    fetch "$1"
+    ;;
+esac

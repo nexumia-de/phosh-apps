@@ -28,10 +28,28 @@ Infomaniak's zone editor had no effect), `flatpak.nexumia.de` reached
 GitHub Pages but still presented the `*.github.io` certificate until
 GitHub issued the custom-domain certificate.
 
-Checking a change (`scripts/check.sh`, the site build with a throwaway
-key) needs no host of its own: apt packages and GitHub release downloads
-through `gh api`. The full run takes about four minutes and leaves about
-900 MB in `_site/` (ignored by Git); `scripts/check.sh <bundle-dir>`
-builds from local bundles only. `gh release` does not work in a Claude
-Code cloud session (GraphQL is refused, 2026-12-23), so the scripts use
-the REST API.
+Checking a change (`scripts/check.sh`) needs apt packages and
+`git fetch origin main`; it works on recorded release lists and on
+bundles it makes itself. A change that adds a line to `apps.txt` also
+downloads that app's release through `gh api`, which the session must
+be able to reach, and asks one host:
+
+- `flatpak.nexumia.de` (2027-01-01): `scripts/check-new-apps.sh` asks
+  the published repository there whether it has the apps of the new
+  lines already (`repo/refs/heads/…`). The cloud proxy refused the host (`403`) until it was
+  allowed later that day; the unchanged script then gave all three
+  outcomes against the real site (an app it has refused, a move taken
+  as one, an app it lacks passed). Where the host is blocked, the check
+  passes with the note that nothing was compared, so a clash with a
+  published app is only seen by the pull request's run in GitHub
+  Actions.
+
+`scripts/check.sh --live`, the whole site from the apps'
+releases with a throwaway key, also needs GitHub release downloads
+through `gh api`; it takes about four minutes and leaves about 900 MB
+in `_site/` (ignored by Git). `scripts/check.sh <bundle-dir>` builds
+from local bundles only. `gh release` does not work in a Claude Code
+cloud session (GraphQL is refused, 2026-12-23), so the scripts use the
+REST API; the session's `gh` reaches only the repositories attached to
+it (2027-01-01: Cirro's releases, not those of the other apps), so
+`--live` needs a host with access to all of them.
