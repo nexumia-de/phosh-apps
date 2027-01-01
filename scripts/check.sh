@@ -1,27 +1,44 @@
 #!/usr/bin/env bash
 # The check of a pull request, in one command: run it before every push. The
 # job build of .github/workflows/publish.yml calls it on pull requests, so
-# both run the same. Builds the whole site into _site, signed with a
-# throwaway key; it never sees the real signing key and deploys nothing.
+# both run the same. It needs no network besides apt and never sees the
+# real signing key; it deploys nothing.
 #
-# Usage: check.sh [BUNDLE-DIR]
+# Usage: check.sh [--live | BUNDLE-DIR]
 #
-# Without BUNDLE-DIR it downloads the bundles of every app in apps.txt with
-# gh; with it, it takes the *.flatpak files there (a narrow run while
-# working: apps.txt and the releases are not checked).
+#   (none)       apps.txt is well-formed; scripts/fetch-bundles.sh picks
+#                the right bundles from recorded release lists
+#                (tests/test-fetch.sh); the site is built into _site from
+#                bundles made on the spot, signed with a throwaway key
+#                (tests/test-site.sh)
+#   BUNDLE-DIR   builds the site from the *.flatpak files there
+#   --live       downloads the bundles of every app in apps.txt with gh
+#                and builds the whole site, as the publishing run does:
+#                before changing how bundles are downloaded or imported
 #
-# Installs missing apt packages. SITE_URL overrides the address written
-# into the site.
+# A pull request is checked without the apps' releases: a broken release
+# of one app must not turn every pull request here red (the publishing
+# run still fails on it). Installs missing apt packages. SITE_URL
+# overrides the address written into the site.
 set -euo pipefail
-# A relative BUNDLE-DIR is meant from where the caller stands.
-if (( $# )); then
-  [[ -d $1 ]] || { echo "check.sh: no directory $1" >&2; exit 1; }
-  bundles=$(realpath -- "$1")
-  set -- "$bundles" "${@:2}"
-fi
+mode=tests
+case ${1:-} in
+  '') ;;
+  --live) mode=live; shift ;;
+  -*) echo "usage: check.sh [--live | BUNDLE-DIR]" >&2; exit 2 ;;
+  *)
+    # A relative BUNDLE-DIR is meant from where the caller stands.
+    [[ -d $1 ]] || { echo "check.sh: no directory $1" >&2; exit 1; }
+    bundles=$(realpath -- "$1")
+    set -- "$bundles" "${@:2}"
+    mode=bundles
+    ;;
+esac
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-scripts/install-tools.sh
+# jq: tests/gh, the stand-in for gh, filters the recorded answers with it.
+scripts/install-tools.sh jq
+
 
 # The key and the downloaded bundles (build-site.sh uses mktemp) go away at
 # the end. The key's directory ignores TMPDIR: gpg-agent's socket is in it,
@@ -39,5 +56,11 @@ gpg --batch --passphrase '' --quick-gen-key \
 GPG_KEY_ID=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/ {print $10; exit}')
 export GPG_KEY_ID SITE_URL=${SITE_URL:-https://flatpak.nexumia.de}
 
-scripts/build-site.sh "$@"
+if [[ $mode == tests ]]; then
+  scripts/fetch-bundles.sh --check
+  tests/test-fetch.sh
+  tests/test-site.sh _site
+else
+  scripts/build-site.sh "$@"
+fi
 echo "check: passed."

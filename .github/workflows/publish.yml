@@ -1,8 +1,10 @@
 # Imports the latest bundles of every app in apps.txt into one signed
 # Flatpak repository and deploys it to GitHub Pages. On a pull request
-# only the build job runs, and it calls scripts/check.sh: the same build
-# signed with a throwaway key, without the signing key and without
-# deploying.
+# only the build job runs, and it calls scripts/check.sh: apps.txt, the
+# choice of bundles against recorded release lists and a site built from
+# bundles made on the spot, signed with a throwaway key. It downloads no
+# app, so a broken release of one app fails the publishing run, not the
+# pull requests here; it never gets the signing key and deploys nothing.
 name: Publish
 
 on:
@@ -32,11 +34,11 @@ jobs:
       - id: pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
-      # The same command as before a push; it makes its own throwaway key.
+      # The same command as before a push; it makes its own throwaway key
+      # and asks GitHub for nothing, so it gets no token.
       - name: Check
         if: github.event_name == 'pull_request'
         env:
-          GH_TOKEN: ${{ github.token }}
           SITE_URL: ${{ steps.pages.outputs.base_url }}
         run: scripts/check.sh
 

@@ -86,10 +86,27 @@ Details: [phosh-toolkit/docs/app-repository.md](https://github.com/nexumia-de/ph
 scripts/check.sh
 ```
 
-Builds the whole site into `_site/` from the published bundles, signed
-with a throwaway key; the `build` job runs the same command on a pull
-request. It needs `gh` signed in and a Debian or Ubuntu host, and
-installs missing packages.
+Checks `apps.txt`, runs the tests in `tests/` and builds a small site
+into `_site/`, signed with a throwaway key; the `build` job runs the
+same command on a pull request. It needs a Debian or Ubuntu host,
+installs missing packages and uses no network besides apt:
+
+- `tests/test-fetch.sh`: which bundles `scripts/fetch-bundles.sh` takes
+  for each kind of line in `apps.txt`, against recorded release lists
+  (`tests/data/github/`, Cirro's real one and hand-written ones) through
+  `tests/gh`, a stand-in for `gh`.
+- `tests/test-site.sh`: `build-repo.sh` and `write-site.sh` on bundles
+  of an invented app (`tests/make-bundles.sh`); a client that knows only
+  the published key pulls every app, one with another key is refused,
+  and a stable release without an architecture fails.
+
+The apps' real releases are not part of it: a broken release of one app
+fails the publishing run, not every pull request here.
+`scripts/check.sh --live` downloads the bundles of every app with `gh`
+and builds the whole site as the publishing run does (about four
+minutes, 900 MB in `_site/`); run it before changing how bundles are
+downloaded or imported. `scripts/check.sh <bundle-dir>` builds from
+local bundles.
 
 ## Add an app
 

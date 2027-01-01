@@ -1,0 +1,4 @@
+{"tag_name": "one-v0.2.1", "assets": [
+  {"id": 101, "name": "org.example.One-x86_64.flatpak"},
+  {"id": 102, "name": "org.example.One-aarch64.flatpak"},
+  {"id": 103, "name": "main-phone-light.png"}]}

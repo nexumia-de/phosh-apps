@@ -3,10 +3,12 @@
 # are there. scripts/check.sh and the publishing run of
 # .github/workflows/publish.yml call it, so both build with the same tools.
 # Works as root without sudo.
+#
+# Usage: install-tools.sh [PACKAGE...]     further packages (the tests')
 set -euo pipefail
 
 # build-update-repo renders the AppStream icons with gdk-pixbuf (librsvg2).
-packages=(flatpak ostree librsvg2-common)
+packages=(flatpak ostree librsvg2-common "$@")
 
 missing=()
 for package in "${packages[@]}"; do
