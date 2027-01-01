@@ -39,6 +39,8 @@ refuses "a stable release without aarch64" \
   "example/partial: no stable app for aarch64" "example/partial"
 refuses "a stable release with only the nightly app" \
   "example/develonly: no stable app for x86_64" "example/develonly"
+refuses "a release <tag> without an app" \
+  "example/develonly: no app in release engine" "example/develonly engine"
 refuses "an app without a release" \
   "example/unreleased has no stable release" "example/unreleased"
 

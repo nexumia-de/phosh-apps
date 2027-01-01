@@ -101,6 +101,8 @@ echo "example/base engine more" > "$APPS_FILE"
 refuses "three words" "more than a repository and a tag" "$fetch" --check
 printf 'example/base engine\nexample/base engine\n' > "$APPS_FILE"
 refuses "twice" "listed twice" "$fetch" --check
+printf 'example/base engine\nExample/Base engine\n' > "$APPS_FILE"
+refuses "twice in another spelling" "listed twice" "$fetch" --check
 : > "$APPS_FILE"
 refuses "empty" "lists no app" "$fetch" --check
 # A list without an app, or none at all, downloads nothing.

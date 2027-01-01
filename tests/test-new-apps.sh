@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # scripts/check-new-apps.sh: only the lines a change adds to apps.txt are
 # checked against the releases, and a line that would stop the publishing
-# run fails. Against recorded release lists and bundles made on the spot
-# (tests/gh, tests/make-bundles.sh); no network. GNUPGHOME holds the key
-# GPG_KEY_ID.
+# run fails, also one whose app the site has already. Against recorded
+# release lists, bundles made on the spot (tests/gh,
+# tests/make-bundles.sh) and a site in a directory; no network.
+# GNUPGHOME holds the key GPG_KEY_ID.
 set -euo pipefail
 : "${GPG_KEY_ID:?set GPG_KEY_ID}" "${GNUPGHOME:?set GNUPGHOME}"
 here=$(cd "$(dirname "$0")" && pwd)
@@ -12,6 +13,11 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 "$here/make-bundles.sh" "$tmp/made"
 export PATH=$here:$PATH GH_ASSETS=$tmp/made/assets APPS_FILE=$tmp/apps.txt
+# The published site: an archive repository serves a file per ref. It
+# has no app at first.
+mkdir -p "$tmp/site/repo/refs/heads"
+touch "$tmp/site/repo/config"
+export SITE_URL=file://$tmp/site/
 
 failed=0
 fail() { echo "FAILED: $*" >&2; failed=1; }
@@ -57,6 +63,29 @@ refuses "comment glued to the line" "example/fixture has no release #comment"
 sed -i 's|^example/unreleased$|example/unreleased old|' "$tmp/base.txt"
 new "example/unreleased"
 refuses "app without a first release" "example/unreleased has no stable release"
+
+# The site has the app of example/fixture already.
+for arch in x86_64 aarch64; do
+  mkdir -p "$tmp/site/repo/refs/heads/app/org.example.Fixture/$arch"
+  touch "$tmp/site/repo/refs/heads/app/org.example.Fixture/$arch/master"
+done
+printf 'example/unreleased\nexample/fixture\n' > "$tmp/base.txt"
+# example/moved has the same app: with the old line kept, the publishing
+# run would import it twice.
+new "example/moved"
+refuses "an app that a line from before brings" \
+  "app/org.example.Fixture/x86_64/master is already published"
+new "Example/Fixture"
+refuses "the same repository in another spelling" "is already published"
+# The old line goes, the new one comes: the app moved.
+printf 'example/unreleased\nexample/moved\n' > "$APPS_FILE"
+passes "a clean move" "Taken as a move"
+passes "a clean move" "check-new-apps: passed."
+# Without the site nothing is compared, and the run says so.
+new "example/moved"
+SITE_URL=file://$tmp/nowhere passes "site out of reach" "cannot be reached"
+SITE_URL='' passes "no site" "SITE_URL is not set"
+GITHUB_ACTIONS=true SITE_URL=file://$tmp/nowhere passes "site out of reach, in Actions" "::warning::the published site"
 
 (( failed == 0 )) || exit 1
 echo "test-new-apps: passed."

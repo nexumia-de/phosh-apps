@@ -101,16 +101,20 @@ installs missing packages:
   pulls every app, one with another key is refused, a stable release
   without an architecture fails the build.
 - `tests/test-new-apps.sh` and then `scripts/check-new-apps.sh`: the
-  lines of `apps.txt` that the base branch (`BASE_REF`, default `main`,
-  fetched from `origin`) does not have are downloaded from the apps'
-  real releases with `gh` and imported. A mistyped repository, an app
-  without its first release, a release without aarch64 or a missing tag
-  fails here, before the merge.
+  lines of `apps.txt` that `main` on `origin` does not have are
+  downloaded from the apps' real releases with `gh` and imported. A
+  mistyped repository, an app without its first release, a release
+  without aarch64 or a missing tag fails here, before the merge. So
+  does a new line whose app the published site (`SITE_URL`) has already
+  while no line is removed or changed: the publishing run would import
+  the app twice and fail. Not seen: such a clash when the change also
+  removes or changes another line (taken as a move), or while the site
+  cannot be reached; the run prints a note then.
 
 Lines that were in `apps.txt` before are not asked: a broken release of
 another app fails the publishing run, not every pull request here. So a
 change that does not touch `apps.txt` needs no network besides apt and
-`git fetch`. `scripts/check.sh --live` downloads the bundles of every
+`git fetch origin main`. `scripts/check.sh --live` downloads the bundles of every
 app with `gh` and builds the whole site as the publishing run does
 (about four minutes, 900 MB in `_site/`); run it before changing how
 bundles are downloaded or imported. `scripts/check.sh <bundle-dir>`
@@ -126,3 +130,6 @@ builds from local bundles.
    the publish run. The pull request's check downloads the bundles of
    the new line and fails if the stable app is missing for x86_64 or
    aarch64, so the line can only be merged once the release is there.
+   An app that moves to another repository or release: change or remove
+   its old line in the same pull request; with the old line kept the
+   check refuses the new one, because the site has the app already.

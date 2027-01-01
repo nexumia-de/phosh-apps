@@ -21,7 +21,9 @@ done
 
 [[ $path =~ ^repos/([^/]+/[^/]+)/releases(.*)$ ]] ||
   { echo "gh stand-in: no answer for $path" >&2; exit 1; }
-repo=${BASH_REMATCH[1]} rest=${BASH_REMATCH[2]}
+# GitHub takes owner and repository in any spelling of upper and lower
+# case.
+repo=${BASH_REMATCH[1],,} rest=${BASH_REMATCH[2]}
 case $rest in
   '?per_page=100&page='*) file=releases-page-${rest##*=}.json ;;
   /latest) file=latest.json ;;

@@ -56,10 +56,12 @@ check_lines() {
         echo "$app: a tag pattern must be <prefix>v*, got $tag" >&2; bad=1
       fi
     fi
-    if [[ $seen == *$'\n'"$app $tag"$'\n'* ]]; then
+    # GitHub takes owner and repository in any spelling of upper and
+    # lower case.
+    if [[ $seen == *$'\n'"${app,,} $tag"$'\n'* ]]; then
       echo "apps.txt: $app $tag is listed twice" >&2; bad=1
     fi
-    seen+="$app $tag"$'\n'
+    seen+="${app,,} $tag"$'\n'
   done <<<"$listed"
   return "$bad"
 }

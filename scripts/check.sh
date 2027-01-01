@@ -10,17 +10,20 @@
 #                of bundles against recorded release lists, and
 #                scripts/build-site.sh on them with bundles made on the
 #                spot, signed with a throwaway key, into _site; the lines
-#                of apps.txt that the base branch does not have, against
-#                the apps' real releases (scripts/check-new-apps.sh)
+#                of apps.txt that main does not have, against the apps'
+#                real releases and the published site
+#                (scripts/check-new-apps.sh)
 #   BUNDLE-DIR   builds the site from the *.flatpak files there
 #   --live       downloads the bundles of every app in apps.txt with gh
 #                and builds the whole site, as the publishing run does:
 #                before changing how bundles are downloaded or imported
 #
 # Only a change to apps.txt asks GitHub for releases, and only for its
-# new lines (with gh): a broken release of another app must not turn
-# every pull request here red, and a bad new line must not be merged.
-# The base branch is BASE_REF (default main), fetched from origin.
+# new lines (with gh), and the published site whether it has their apps
+# already: a broken release of another app must not turn every pull
+# request here red, and a new line that would stop the publishing run
+# should not be merged (what is and is not seen: check-new-apps.sh). The
+# lines are compared with main, fetched from origin.
 # Installs missing apt packages. SITE_URL overrides the address written
 # into the site.
 set -euo pipefail
@@ -59,17 +62,16 @@ gpg --batch --passphrase '' --quick-gen-key \
 GPG_KEY_ID=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/ {print $10; exit}')
 export GPG_KEY_ID SITE_URL=${SITE_URL:-https://flatpak.nexumia.de}
 
-# base_apps FILE: apps.txt of the base branch. A shallow checkout (CI)
-# has only its own commit, so the branch is fetched.
+# base_apps FILE: apps.txt of main on origin. Always main, also for a
+# pull request on top of another: its base may hold the bad line. A plain
+# fetch: --depth would cut the history of a shallow clone.
 base_apps() {
-  local ref=${BASE_REF:-main} depth=()
-  [[ $(git rev-parse --is-shallow-repository) == false ]] || depth=(--depth=1)
-  if git fetch --quiet "${depth[@]}" origin "$ref" 2>/dev/null; then
+  if git fetch --quiet origin main; then
     git show FETCH_HEAD:apps.txt > "$1"
-  elif [[ ${GITHUB_ACTIONS:-} != true ]] && git show "origin/$ref:apps.txt" > "$1" 2>/dev/null; then
-    echo "check: origin is not reachable; comparing apps.txt with the origin/$ref that is here."
+  elif [[ ${GITHUB_ACTIONS:-} != true ]] && git show origin/main:apps.txt > "$1" 2>/dev/null; then
+    echo "check: origin is not reachable (see above); comparing apps.txt with the origin/main that is here."
   else
-    echo "check: cannot read apps.txt of the base branch $ref from origin" >&2
+    echo "check: cannot read apps.txt of main from origin" >&2
     return 1
   fi
 }
