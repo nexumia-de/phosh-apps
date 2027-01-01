@@ -36,11 +36,14 @@ After that every app shows up in GNOME Software and updates arrive there.
    with the digest GitHub has for it, imports them into a signed
    repository (`scripts/build-site.sh`, which calls
    `fetch-bundles.sh`, `build-repo.sh` and `write-site.sh`) and deploys
-   it to Pages. The run
-   fails, naming the app, if a stable release does not bring the stable
-   app (not only the sources) for both x86_64 and aarch64,
-   or a release `<tag>` brings no app at all. A nightly release without
-   one of the two is published with a warning. The run also fails if a
+   it to Pages. An app
+   without a usable release does not stop the others: if a stable release
+   does not bring the stable app (not only the sources) for both x86_64
+   and aarch64, or a release `<tag>` brings no app at all, the missing
+   part stays as the site has it, and the run ends red after the
+   deployment, naming the app. For a nightly release it is only a
+   warning ([decision](docs/decisions/keep-published-apps.md)). The run
+   fails and publishes nothing if a
    bundle carries anything but the app of its line: `<app id>` and
    `<app id>.Sources`, from a nightly release `<app id>.Devel` and
    `<app id>.Devel.Sources`. So whoever can attach a file to a release of
@@ -107,6 +110,10 @@ installs missing packages:
   pulls every app, one with another key is refused, a stable release
   without an architecture or a bundle that carries another app than its
   line says fails the build.
+- `tests/test-keep-published.sh`: the same with `--keep-published`, as
+  the publishing run calls it, and releases that are empty, incomplete or
+  missing: the app stays as a published site on 127.0.0.1 has it, the
+  others are published; without a clear answer of that site nothing is.
 - `tests/test-new-apps.sh` and then `scripts/check-new-apps.sh`: the
   lines of `apps.txt` that `main` on `origin` does not have are
   downloaded from the apps' real releases with `gh` and imported. A
@@ -125,10 +132,11 @@ installs missing packages:
   wrongly until the next publishing run.
 
 Lines that were in `apps.txt` before are not asked: a broken release of
-another app fails the publishing run, not every pull request here. So a
+another app turns the publishing run red, not every pull request here. So a
 change that does not touch `apps.txt` needs no network besides apt and
 `git fetch origin main`. `scripts/check.sh --live` downloads the bundles of every
-app with `gh` and builds the whole site as the publishing run does
+app with `gh` and builds the whole site as the publishing run does, but
+fails on an app without a usable release
 (about four minutes, 900 MB in `_site/`); run it before changing how
 bundles are downloaded or imported. `scripts/check.sh <bundle-dir>`
 builds from local bundles.
@@ -140,7 +148,7 @@ builds from local bundles.
    `permissions: { contents: write }` (see the toolkit docs).
 2. Push its first tag `v<version>`, then add `owner/repo <app id>` (the
    stable app's id, without `.Devel`) to [apps.txt](apps.txt); a listed
-   app without a stable release fails the publish run. The pull request's
+   app without a stable release turns the publish run red. The pull request's
    check downloads the bundles of the new line and fails if they carry
    another app id or the stable app is missing for x86_64 or aarch64, so
    the line can only be merged once the release is there.

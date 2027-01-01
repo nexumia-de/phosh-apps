@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Checks the lines of apps.txt that an older apps.txt does not have
 # against the apps' real releases: downloads their bundles with gh and
-# imports them, as the publishing run does. A new line that would stop
-# that run (a mistyped repository, an app without its first release, a
+# imports them, as the publishing run does. A new line that would turn
+# that run red (a mistyped repository, an app without its first release, a
 # release without aarch64, a tag that is not there, an app id the bundles
 # do not carry) is found before it is merged; lines that were there
 # before are not asked, so a broken release of another app does not
@@ -35,6 +35,8 @@
 set -euo pipefail
 (( $# == 1 )) || { echo "usage: check-new-apps.sh BASE-APPS-FILE" >&2; exit 2; }
 scripts=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=scripts/published.sh
+. "$scripts/published.sh"
 current=${APPS_FILE:-$scripts/../apps.txt}
 base=$1
 
@@ -69,20 +71,6 @@ note() {
   if [[ ${GITHUB_ACTIONS:-} == true ]]; then echo "::warning::$1"; else echo "check-new-apps: note: $1"; fi
 }
 
-# published <ref>: 0 if the site's repository has this ref (an archive
-# repository serves one file per ref), 1 if it answers 404, 2 for any
-# other answer (a redirect is not followed) or none; why is in site.log.
-published() {
-  local code
-  code=$(curl -sS -m 15 -o /dev/null -w '%{http_code}' \
-    "$site/repo/refs/heads/$1" 2>"$tmp/site.log") || return 2
-  case $code in
-    200) return 0 ;;
-    404) return 1 ;;
-    *) echo "HTTP $code for repo/refs/heads/$1" > "$tmp/site.log"; return 2 ;;
-  esac
-}
-
 site=${SITE_URL:-}
 site=${site%/}
 refs=$(ostree refs --repo="$tmp/repo" | grep '^app/' | sort)
@@ -101,7 +89,7 @@ else
   }
   # A ref every published repository has (flatpak build-update-repo
   # writes it): without it this is not the site, or not as it is read.
-  state=0; published appstream2/x86_64 || state=$?
+  state=0; published "$site" appstream2/x86_64 "$tmp/site.log" || state=$?
   case $state in
     1) compared=0 why="no repo/refs/heads/appstream2/x86_64" ;;
     2) why_not ;;
@@ -110,7 +98,7 @@ else
     # Every ref is asked, also after one without an answer: one that the
     # site has is a clash whatever the others say.
     for ref in $refs; do
-      state=0; published "$ref" || state=$?
+      state=0; published "$site" "$ref" "$tmp/site.log" || state=$?
       case $state in
         0) twice+=("$ref") ;;
         2) why_not ;;

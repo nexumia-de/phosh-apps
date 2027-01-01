@@ -1,11 +1,14 @@
 # Imports the latest bundles of every app in apps.txt into one signed
-# Flatpak repository and deploys it to GitHub Pages. On a pull request
+# Flatpak repository and deploys it to GitHub Pages. An app without a
+# usable release does not stop the others: it stays as it is published,
+# and for a stable app the job "releases" ends the run red after the
+# deployment (docs/decisions/keep-published-apps.md). On a pull request
 # only the build job runs, and it calls scripts/check.sh: apps.txt, the
 # choice of bundles against recorded release lists and a site built from
 # bundles made on the spot, signed with a throwaway key. Only the lines a
 # pull request adds to apps.txt are checked against the apps' releases
 # and against the apps the site has already, so a broken release of
-# another app fails the publishing run, not the pull requests here. What
+# another app shows in the publishing run, not in the pull requests here. What
 # such a check cannot see: scripts/check-new-apps.sh. It never gets the
 # signing key and deploys nothing.
 name: Publish
@@ -31,6 +34,8 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    outputs:
+      unusable: ${{ steps.site.outputs.unusable }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -70,12 +75,15 @@ jobs:
           echo "id=$fpr" >> "$GITHUB_OUTPUT"
 
       - name: Build site
+        id: site
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           GPG_KEY_ID: ${{ steps.key.outputs.id }}
           SITE_URL: ${{ steps.pages.outputs.base_url }}
-        run: scripts/build-site.sh
+        run: |
+          scripts/build-site.sh --keep-published "$RUNNER_TEMP/unusable.txt"
+          echo "unusable=$(paste -sd '|' "$RUNNER_TEMP/unusable.txt")" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
@@ -95,3 +103,20 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # Red after the other apps are published, so that somebody repairs the
+  # release. A nightly app is only a warning in the job build.
+  releases:
+    name: Every app has a usable release
+    if: needs.build.outputs.unusable != ''
+    needs: [build, deploy]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Name the apps without one
+        env:
+          UNUSABLE: ${{ needs.build.outputs.unusable }}
+        run: |
+          tr '|' '\n' <<<"$UNUSABLE" | sed 's/^/::error::/'
+          exit 1
