@@ -32,17 +32,9 @@ Checking a change (`scripts/check.sh`) needs apt packages and
 `git fetch origin main`; it works on recorded release lists and on
 bundles it makes itself. A change that adds a line to `apps.txt` also
 downloads that app's release through `gh api`, which the session must
-be able to reach, and asks one host:
-
-- `flatpak.nexumia.de` (2027-01-01): `scripts/check-new-apps.sh` asks
-  the published repository there whether it has the apps of the new
-  lines already (`repo/refs/heads/…`). The cloud proxy refused the host (`403`) until it was
-  allowed later that day; the unchanged script then gave all three
-  outcomes against the real site (an app it has refused, a move taken
-  as one, an app it lacks passed). Where the host is blocked, the check
-  passes with the note that nothing was compared, so a clash with a
-  published app is only seen by the pull request's run in GitHub
-  Actions.
+be able to reach. No check asks `flatpak.nexumia.de`; only the publishing
+run does (`scripts/keep-published.sh`), so the host is needed to try that
+script by hand against the real site (allowed since 2027-01-01).
 
 `scripts/check.sh --live`, the whole site from the apps'
 releases with a throwaway key, also needs GitHub release downloads

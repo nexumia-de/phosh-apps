@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# Asks the published site about a ref, for scripts/check-new-apps.sh and
-# scripts/keep-published.sh, which source this file.
+# Asks the published site about a ref, for scripts/keep-published.sh,
+# which sources this file.
 
 # published <site> <ref> <log>: 0 if the site's repository has this ref
 # (an archive repository serves one file per ref), 1 if it answers 404, 2

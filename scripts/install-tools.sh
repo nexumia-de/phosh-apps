@@ -8,7 +8,7 @@
 set -euo pipefail
 
 # build-update-repo renders the AppStream icons with gdk-pixbuf (librsvg2).
-# curl: keep-published.sh and check-new-apps.sh ask the published site.
+# curl: keep-published.sh asks the published site.
 packages=(flatpak ostree librsvg2-common curl "$@")
 
 missing=()

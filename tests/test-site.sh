@@ -97,7 +97,7 @@ runtime/org.example.Fixture.Sources/aarch64/master
 runtime/org.example.Fixture.Sources/x86_64/master"
 [[ $sources == "$want" ]] || fail "sources: $sources"
 if grep -q '^::warning::' "$tmp/build.log"; then fail "a warning for a complete site"; fi
-# One file per ref: what scripts/check-new-apps.sh asks the published
+# One file per ref: what scripts/keep-published.sh asks the published
 # site for.
 for ref in $refs appstream2/x86_64; do
   [[ -f $out/repo/refs/heads/$ref ]] || fail "no file repo/refs/heads/$ref"
