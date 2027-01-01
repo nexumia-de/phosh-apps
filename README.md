@@ -88,25 +88,33 @@ scripts/check.sh
 
 Checks `apps.txt`, runs the tests in `tests/` and builds a small site
 into `_site/`, signed with a throwaway key; the `build` job runs the
-same command on a pull request. It needs a Debian or Ubuntu host,
-installs missing packages and uses no network besides apt:
+same command on a pull request. It needs a Debian or Ubuntu host and
+installs missing packages:
 
 - `tests/test-fetch.sh`: which bundles `scripts/fetch-bundles.sh` takes
   for each kind of line in `apps.txt`, against recorded release lists
   (`tests/data/github/`, Cirro's real one and hand-written ones) through
   `tests/gh`, a stand-in for `gh`.
-- `tests/test-site.sh`: `build-repo.sh` and `write-site.sh` on bundles
-  of an invented app (`tests/make-bundles.sh`); a client that knows only
-  the published key pulls every app, one with another key is refused,
-  and a stable release without an architecture fails.
+- `tests/test-site.sh`: `scripts/build-site.sh` as the publishing run
+  calls it, with `tests/gh` serving bundles of invented apps
+  (`tests/make-bundles.sh`): a client that knows only the published key
+  pulls every app, one with another key is refused, a stable release
+  without an architecture fails the build.
+- `tests/test-new-apps.sh` and then `scripts/check-new-apps.sh`: the
+  lines of `apps.txt` that the base branch (`BASE_REF`, default `main`,
+  fetched from `origin`) does not have are downloaded from the apps'
+  real releases with `gh` and imported. A mistyped repository, an app
+  without its first release, a release without aarch64 or a missing tag
+  fails here, before the merge.
 
-The apps' real releases are not part of it: a broken release of one app
-fails the publishing run, not every pull request here.
-`scripts/check.sh --live` downloads the bundles of every app with `gh`
-and builds the whole site as the publishing run does (about four
-minutes, 900 MB in `_site/`); run it before changing how bundles are
-downloaded or imported. `scripts/check.sh <bundle-dir>` builds from
-local bundles.
+Lines that were in `apps.txt` before are not asked: a broken release of
+another app fails the publishing run, not every pull request here. So a
+change that does not touch `apps.txt` needs no network besides apt and
+`git fetch`. `scripts/check.sh --live` downloads the bundles of every
+app with `gh` and builds the whole site as the publishing run does
+(about four minutes, 900 MB in `_site/`); run it before changing how
+bundles are downloaded or imported. `scripts/check.sh <bundle-dir>`
+builds from local bundles.
 
 ## Add an app
 
@@ -115,4 +123,6 @@ local bundles.
    `permissions: { contents: write }` (see the toolkit docs).
 2. Push its first tag `v<version>`, then add `owner/repo` to
    [apps.txt](apps.txt); a listed app without a stable release fails
-   the publish run.
+   the publish run. The pull request's check downloads the bundles of
+   the new line and fails if the stable app is missing for x86_64 or
+   aarch64, so the line can only be merged once the release is there.

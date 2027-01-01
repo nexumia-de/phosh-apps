@@ -7,7 +7,8 @@
 # nexumia-de/cirro is Cirro's real list, recorded on 2027-01-01 and cut
 # down to the fields that are read; example/* are written by hand after
 # it, for the cases Cirro does not have (drafts, a release candidate
-# newer than the stable release, several apps in one repository).
+# newer than the stable release, several apps in one repository whose
+# list is not in the order of publication, more than one page).
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 fetch=$here/../scripts/fetch-bundles.sh
@@ -61,6 +62,24 @@ expect all "./example_base/engine/org.example.Base-aarch64.flatpak
 [[ $(cat "$tmp/all/example_several_one/stable/org.example.One-x86_64.flatpak") == "asset 101" ]] ||
   fail "one-v*: not the bundle of one-v0.2.1"
 
+# The list of example/several has one-v0.2.0 before one-v0.2.1: the
+# newest by publication date is taken, not the first that matches.
+
+# A release list of more than one page: 100 releases of another app on
+# the first, the one that is looked for on the second.
+export GH_DATA=$tmp/data
+mkdir -p "$GH_DATA/example"
+cp -r "$here/data/github/example/several" "$GH_DATA/example/paged"
+jq -n '[range(100) | {tag_name: "other-v0.0.\(.)", draft: false, prerelease: false,
+  published_at: "2026-11-01T10:00:00Z"}]' > "$GH_DATA/example/paged/releases-page-1.json"
+cp "$here/data/github/example/several/releases-page-1.json" \
+  "$GH_DATA/example/paged/releases-page-2.json"
+echo "example/paged one-v*" > "$APPS_FILE"
+"$fetch" "$tmp/paged"
+[[ $(cat "$tmp/paged/example_paged_one/stable/org.example.One-x86_64.flatpak") == "asset 101" ]] ||
+  fail "a release on the second page is not found"
+unset GH_DATA
+
 # An app without its release fails the run, whatever the line.
 echo "example/unreleased" > "$APPS_FILE"
 refuses "no latest release" "has no stable release" "$fetch" "$tmp/none"
@@ -84,6 +103,11 @@ printf 'example/base engine\nexample/base engine\n' > "$APPS_FILE"
 refuses "twice" "listed twice" "$fetch" --check
 : > "$APPS_FILE"
 refuses "empty" "lists no app" "$fetch" --check
+# A list without an app, or none at all, downloads nothing.
+if "$fetch" "$tmp/empty" 2>/dev/null; then fail "an empty apps.txt: fetched"; fi
+rm "$APPS_FILE"
+refuses "no apps.txt" "No such file" "$fetch" "$tmp/empty"
+refuses "no apps.txt, --check" "No such file" "$fetch" --check
 
 (( failed == 0 )) || exit 1
 echo "test-fetch: passed."

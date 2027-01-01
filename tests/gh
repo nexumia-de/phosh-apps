@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Stand-in for gh in tests/test-fetch.sh: answers `gh api PATH [--jq
-# FILTER]` for the paths scripts/fetch-bundles.sh asks, from the recorded
-# answers in tests/data/github/<owner>/<repo>/. An asset is its id as
-# text. Anything else fails, as gh does for a release that is not there.
+# Stand-in for gh in the tests: answers `gh api PATH [--jq FILTER]` for
+# the paths scripts/fetch-bundles.sh asks, from the recorded answers in
+# tests/data/github/<owner>/<repo>/ (GH_DATA names another directory).
+# An asset is the file GH_ASSETS/<id> (tests/make-bundles.sh), or its id
+# as text without one. Anything else fails, as gh does for a release
+# that is not there.
 set -euo pipefail
-data=$(cd "$(dirname "$0")" && pwd)/data/github
+data=${GH_DATA:-$(cd "$(dirname "$0")" && pwd)/data/github}
 
 [[ ${1:-} == api ]] || { echo "gh stand-in: only 'gh api'" >&2; exit 2; }
 shift
@@ -24,7 +26,15 @@ case $rest in
   '?per_page=100&page='*) file=releases-page-${rest##*=}.json ;;
   /latest) file=latest.json ;;
   /tags/*) file=tag-${rest#/tags/}.json ;;
-  /assets/*) echo "asset ${rest#/assets/}"; exit 0 ;;
+  /assets/*)
+    id=${rest#/assets/}
+    if [[ -n ${GH_ASSETS:-} && -f $GH_ASSETS/$id ]]; then
+      cat "$GH_ASSETS/$id"
+    else
+      echo "asset $id"
+    fi
+    exit 0
+    ;;
   *) echo "gh stand-in: no answer for $path" >&2; exit 1 ;;
 esac
 file=$data/$repo/$file

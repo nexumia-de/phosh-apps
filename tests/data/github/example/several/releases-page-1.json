@@ -1,9 +1,9 @@
 [
   {"tag_name": "one-nightly", "draft": false, "prerelease": true, "published_at": "2026-12-30T10:00:00Z"},
+  {"tag_name": "one-v0.2.0", "draft": false, "prerelease": false, "published_at": "2026-12-10T10:00:00Z"},
   {"tag_name": "two-v0.3.0", "draft": false, "prerelease": false, "published_at": "2026-12-29T10:00:00Z"},
   {"tag_name": "one-v0.3.0-rc.1", "draft": false, "prerelease": true, "published_at": "2026-12-28T10:00:00Z"},
   {"tag_name": "one-v0.3.0", "draft": true, "prerelease": false, "published_at": null},
-  {"tag_name": "one-v0.2.1", "draft": false, "prerelease": false, "published_at": "2026-12-20T10:00:00Z"},
-  {"tag_name": "one-v0.2.0", "draft": false, "prerelease": false, "published_at": "2026-12-10T10:00:00Z"},
-  {"tag_name": "two-v0.2.0", "draft": false, "prerelease": false, "published_at": "2026-12-01T10:00:00Z"}
+  {"tag_name": "two-v0.2.0", "draft": false, "prerelease": false, "published_at": "2026-12-01T10:00:00Z"},
+  {"tag_name": "one-v0.2.1", "draft": false, "prerelease": false, "published_at": "2026-12-20T10:00:00Z"}
 ]

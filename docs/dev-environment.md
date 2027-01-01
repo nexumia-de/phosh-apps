@@ -29,8 +29,10 @@ GitHub Pages but still presented the `*.github.io` certificate until
 GitHub issued the custom-domain certificate.
 
 Checking a change (`scripts/check.sh`) needs no host of its own, only
-apt packages: it works on recorded release lists and on bundles it
-makes itself. `scripts/check.sh --live`, the whole site from the apps'
+apt packages and `git fetch origin`: it works on recorded release lists
+and on bundles it makes itself. A change that adds a line to `apps.txt`
+also downloads that app's release through `gh api`, which the session
+must be able to reach. `scripts/check.sh --live`, the whole site from the apps'
 releases with a throwaway key, also needs GitHub release downloads
 through `gh api`; it takes about four minutes and leaves about 900 MB
 in `_site/` (ignored by Git). `scripts/check.sh <bundle-dir>` builds

@@ -29,14 +29,20 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 apps_file=${APPS_FILE:-$root/apps.txt}
 
+# Fails, as the pipeline it is read in, for a list that is missing or
+# names no app.
 lines() {
-  grep -Ev '^\s*(#|$)' "$apps_file" || true
+  grep -Ev '^\s*(#|$)' "$apps_file"
 }
 
 # check_lines: every line of apps.txt is one of the three forms above and
 # is there once.
 check_lines() {
-  local app tag rest prefix bad=0 seen=$'\n'
+  local app tag rest prefix bad=0 seen=$'\n' listed
+  listed=$(lines) || {
+    [[ ! -f $apps_file ]] || echo "apps.txt lists no app" >&2
+    return 1
+  }
   while read -r app tag rest; do
     if [[ ! $app =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]]; then
       echo "apps.txt: '$app' is not owner/repo" >&2; bad=1
@@ -54,8 +60,7 @@ check_lines() {
       echo "apps.txt: $app $tag is listed twice" >&2; bad=1
     fi
     seen+="$app $tag"$'\n'
-  done < <(lines)
-  [[ $seen != $'\n' ]] || { echo "apps.txt lists no app" >&2; bad=1; }
+  done <<<"$listed"
   return "$bad"
 }
 
