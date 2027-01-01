@@ -183,7 +183,7 @@ sed -i '$d' "$APPS_FILE"
 # Whether the site has the app is not known: publishing could remove the
 # last good build, so nothing is.
 rm "$GH_DATA/example/own/latest.json"
-for rule in "503 /repo/refs/heads/app/" "301 /repo/" "500 /" "404 /" "503 /repo/objects/"; do
+for rule in "503 /repo/refs/heads/app/" "301 /repo/refs/heads/app/" "500 /" "404 /" "503 /repo/objects/"; do
   echo "$rule" > "$tmp/site/.answer"
   stops "the site answers $rule" "cannot be kept; nothing is published"
   rm "$tmp/site/.answer"
