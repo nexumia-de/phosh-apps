@@ -40,16 +40,19 @@ for id in $apps; do
   # from the page or GNOME Software.
   meta=$(ostree cat --repo="$out/repo" "$ref" "/files/share/metainfo/$id.metainfo.xml" 2>/dev/null) ||
     { echo "$id has no metainfo; not listed on the page"; continue; }
-  IFS=$'\x1f' read -r name summary <<<"$(python3 -c '
+  # The name twice: for the key file .flatpakref, where a backslash is
+  # the escape character, and like the summary for HTML.
+  IFS=$'\x1f' read -r title name summary <<<"$(python3 -c '
 import html, sys, xml.etree.ElementTree as ET
 r = ET.fromstring(sys.stdin.read())
-print(html.escape(r.findtext("name")) + "\x1f" + html.escape(r.findtext("summary")))' <<<"$meta")"
+name, summary = (" ".join(r.findtext(tag).split()) for tag in ("name", "summary"))
+print(name.replace("\\", "\\\\"), html.escape(name), html.escape(summary), sep="\x1f")' <<<"$meta")"
   arches=$(ostree refs --repo="$out/repo" | sed -n "s|^app/$id/\([^/]*\)/.*|\1|p" | paste -sd ' ')
   cat > "$out/$id.flatpakref" <<EOR
 [Flatpak Ref]
 Name=$id
 Branch=master
-Title=$name
+Title=$title
 Url=$SITE_URL/repo/
 Homepage=$SITE_URL/
 IsRuntime=false

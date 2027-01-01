@@ -12,8 +12,9 @@
 #                      an app is taken: see there)
 #   build-repo.sh      imports them into a new signed repository,
 #                      <out-dir>/repo; after a download it fails if a
-#                      stable release lacks the stable app for an
-#                      architecture in STABLE_ARCHES
+#                      bundle carries another app than its line in
+#                      apps.txt names, or a stable release lacks the
+#                      stable app for an architecture in STABLE_ARCHES
 #   write-site.sh      the remote file, one .flatpakref per app and the
 #                      index page
 #

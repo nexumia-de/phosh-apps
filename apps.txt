@@ -1,26 +1,29 @@
-# GitHub repositories whose Flatpak bundles are published.
-# One owner/repo per line; each must build with the phosh-toolkit Flatpak
-# workflow and "release: true". Published are the stable app from the
-# newest tag release v<version> and, if present, <app id>.Devel from the
-# pre-release "nightly". "owner/repo <tag>" publishes the bundles of
-# release <tag> instead. "owner/repo <prefix>v*" is one app of a repository
+# GitHub repositories whose Flatpak bundles are published, each with the
+# one app it may publish: "owner/repo <app id>", one per line. A bundle
+# that carries another app fails the publish run, so no repository can
+# ship an update of another one's app. Each must build with the
+# phosh-toolkit Flatpak workflow and "release: true". Published are the
+# stable app from the newest tag release v<version> and, if present,
+# <app id>.Devel from the pre-release "nightly".
+# "owner/repo <app id> <tag>" publishes the bundles of release <tag>
+# instead. "owner/repo <app id> <prefix>v*" is one app of a repository
 # with several: the stable app from the newest release whose tag matches
 # (e.g. emptio-v0.1.0), the nightly app from the pre-release
-# "<prefix>nightly" (e.g. emptio-nightly). A stable release without the stable app for
-# x86_64 and aarch64 fails the publish run.
-nexumia-de/cirro
-nexumia-de/android_translation_layer engine
-nexumia-de/ephyra
-nexumia-de/nauta
-nexumia-de/nuntius
-nexumia-de/pulsus
-nexumia-de/pensum
-nexumia-de/vestigia
-nexumia-de/taberna
-nexumia-de/mirage
-nexumia-de/reperio
-nexumia-de/domus emptio-v*
-nexumia-de/domus mixtura-v*
-nexumia-de/domus culina-v*
-suitably/LocalGameGalaxy ludus-v*
-nexumia-de/semita
+# "<prefix>nightly" (e.g. emptio-nightly). A stable release without the
+# stable app for x86_64 and aarch64 fails the publish run.
+nexumia-de/cirro de.nexumia.Cirro
+nexumia-de/android_translation_layer de.nexumia.atl.BaseApp engine
+nexumia-de/ephyra de.nexumia.Ephyra
+nexumia-de/nauta de.nexumia.Nauta
+nexumia-de/nuntius de.nexumia.Nuntius
+nexumia-de/pulsus de.nexumia.Pulsus
+nexumia-de/pensum de.nexumia.Pensum
+nexumia-de/vestigia de.nexumia.Vestigia
+nexumia-de/taberna de.nexumia.Taberna
+nexumia-de/mirage de.nexumia.Mirage
+nexumia-de/reperio de.nexumia.Reperio
+nexumia-de/domus de.nexumia.Emptio emptio-v*
+nexumia-de/domus de.nexumia.Mixtura mixtura-v*
+nexumia-de/domus de.nexumia.Culina culina-v*
+suitably/LocalGameGalaxy de.nexumia.Ludus ludus-v*
+nexumia-de/semita de.nexumia.Semita
