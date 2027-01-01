@@ -14,8 +14,9 @@
 # the site already has is refused, unless the change also removes or
 # changes a line, which is how an app moves to another repository or
 # release. The site answers 200 for a ref it has and 404 for one it has
-# not; any other answer, or none, means that nothing was compared, and a
-# note says so.
+# not; any other answer, or none, means that this ref was not compared,
+# and a note says so, unless another ref that the site has refuses the
+# line anyway.
 #
 # Not seen, besides that: a clash hidden behind a removed or changed
 # line; a clash with an app whose line is merged but not published yet

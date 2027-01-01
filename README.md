@@ -108,8 +108,9 @@ installs missing packages:
   does a new line whose app the published site (`SITE_URL`) has already
   while no line is removed or changed: the publishing run would import
   the app twice and fail. The site answers 200 for an app it has and
-  404 for one it has not; with any other answer, or none, nothing is
-  compared and the run prints a note. Not seen either: a clash when the
+  404 for one it has not; with any other answer, or none, that app is
+  not compared and the run prints a note, unless another answer already
+  refuses the line. Not seen either: a clash when the
   change also removes or changes another line (taken as a move, with a
   note), a clash with an app whose line is merged but not published
   yet, and, on a branch behind `main`, lines the branch lacks count as
